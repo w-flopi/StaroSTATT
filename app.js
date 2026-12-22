@@ -1,0 +1,495 @@
+(()=>{
+'use strict';
+const $=s=>document.querySelector(s), root=$('#content'), modal=$('#modal');
+const uid=()=>crypto.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
+const esc=s=>String(s??'').replace(/[<>&"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const icon=(name,size=20)=>{
+ const key=name.split('-').map(x=>x[0].toUpperCase()+x.slice(1)).join('');
+ const svg=lucide.createElement(lucide.icons[key]||lucide.icons.Circle);
+ svg.setAttribute('width',size);svg.setAttribute('height',size);svg.setAttribute('stroke-width','1.85');svg.setAttribute('aria-hidden','true');
+ return svg.outerHTML;
+};
+const pageMap={home:['Обзор','layout-dashboard'],journal:['Журнал','book-open'],schedule:['Расписание','calendar-days'],group:['Группа','users'],tasks:['Дедлайны','circle-check-big'],reports:['Отчёты','chart-no-axes-column'],notes:['Заметки','sticky-note'],settings:['Настройки','settings'],help:['Помощь','circle-help']};
+const names=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+const fmt=(d,options={day:'numeric',month:'long'})=>dt(d).toLocaleDateString('ru-RU',options);
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+const dt=d=>d?new Date(d+'T12:00:00'):new Date();
+const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+const date=()=>iso(dt()), shift=(d,n)=>{let v=dt(d);v.setDate(v.getDate()+n);return iso(v)};
+const weekday=d=>(dt(d).getDay()+6)%7, monday=d=>shift(d,-weekday(d));
+const parity=d=>Math.abs(Math.round((dt(monday(d))-dt('2024-01-01'))/604800000))%2?'even':'odd';
+const num=(n,a,b,c)=>n+' '+(n%100>=11&&n%100<=14?c:n%10===1?a:n%10>1&&n%10<5?b:c);
+const taskCount=n=>num(n,'дедлайн','дедлайна','дедлайнов');
+const pretty=d=>d===date()?'Сегодня':d===shift(date(),1)?'Завтра':d===shift(date(),-1)?'Вчера':fmt(d);
+const storageKey='starostatt.workspace.v2';
+function empty(name){return {id:uid(),name,students:[],lessons:[],history:{},marks:{},tasks:[],notes:[],exceptions:[],flip:false}}
+function initial(){
+ const g=empty('ИБМ1-32Б');g.demo=true;
+ g.students=['Алексеева Анна','Белов Артём','Васильева Полина','Громов Илья','Денисова Кира','Егоров Алексей','Жукова Елизавета','Зайцев Максим','Иванова Дарья','Ким Андрей','Козлова Ольга','Лебедев Иван','Ли Алиса','Миронова Вера','Новиков Марк','Орлов Михаил','Павлова Софья','Петров Никита','Савельев Тимур','Соколова Алина','Фролов Даниил','Чернова Диана','Шмидт Олег','Яковлева Елена'].map(name=>({id:uid(),name}));
+ const topics=['Высшая математика','Программирование','Английский язык','Физика','Информатика','История России','Экономика'];
+ const times=[['09:00','10:30'],['10:45','12:15'],['13:00','14:30'],['14:45','16:15']];
+ for(let i=0;i<7;i++){
+  const day=(weekday(date())+i)%7;
+  if(i&&day===6)continue;
+  const order=[[0,1,2],[3,4,0],[1,2,6,3],[4,0,5],[6,1,2],[3,5,4,0],[1,3]][i];
+  order.forEach((v,j)=>g.lessons.push({id:uid(),date:'',weekday:day,parity:'all',title:topics[v],start:times[j][0],end:times[j][1],type:['Лекция','Лабораторная','Семинар','Практика'][j],room:['312','405','218','112'][j]}))
+ }
+ for(let i=14;i>0;i--){
+  const day=shift(date(),-i);
+  g.lessons.filter(l=>l.weekday===weekday(day)).forEach((l,k)=>{
+   const key=day+'|'+l.id;g.history[key]={...l};g.marks[key]={};
+   g.students.forEach(({id},j)=>{g.marks[key][id]={status:(j+i*k)%(7+i%6)===0?'absent':'present',note:'',answers:0}})
+  })
+ }
+ g.tasks=[['Сдать лабораторную №3','Программирование',0],['Собрать отчёты по практике','Практика',1],['Подготовить презентацию','Английский язык',3],['Отправить список куратору','Группа',5]].map(([title,subject,n])=>({id:uid(),title,subject,due:shift(date(),n),done:false,details:''}));
+ g.notes=[{id:uid(),title:'Встреча с куратором',text:'Уточнить даты зимней сессии и расписание консультаций.',pinned:true},{id:uid(),title:'Темы курсовых',text:'Собрать список тем и научных руководителей у группы.',pinned:false}];
+ return {groups:[g],active:g.id,name:'Эмиль',motion:true,contrast:false,seen:''};
+}
+let data,readError=false;
+try{data=JSON.parse(localStorage.getItem(storageKey))||initial()}catch{data=initial();readError=true}
+const group=()=>data.groups.find(g=>g.id===data.active);
+const weekType=d=>group().flip?(parity(d)==='odd'?'even':'odd'):parity(d);
+const lessons=d=>{
+ const g=group(),out=g.lessons.filter(l=>l.date?l.date===d&&!g.exceptions.includes(d+'|'+l.id):l.weekday===weekday(d)&&(l.parity==='all'||l.parity===weekType(d))&&!g.exceptions.includes(d+'|'+l.id));
+ for(const [key,h] of Object.entries(g.history)){
+  const [day,id]=key.split('|');if(day!==d||!Object.keys(g.marks[key]||{}).length)continue;
+  const pos=out.findIndex(l=>l.id===id);
+  if(pos===-1)out.push({...h,id,archived:true});else out[pos]={...out[pos],...h,id};
+ }
+ return out.sort((a,b)=>a.start.localeCompare(b.start))
+};
+let page='home',current=date(),lessonId,filter='open',timer;
+const openTasks=()=>group().tasks.filter(t=>!t.done).sort((a,b)=>a.due.localeCompare(b.due));
+const urgent=()=>openTasks().filter(t=>t.due<=shift(date(),1));
+let memoryOnly=readError;
+function toast(message){$('#toast').textContent=message;$('#toast').classList.add('visible');clearTimeout(timer);timer=setTimeout(()=>$('#toast').classList.remove('visible'),4600)}
+function save(){
+ if(account.user){account.save(data);shell();return}
+ try{if(readError)throw Error();localStorage.setItem(storageKey,JSON.stringify(data));memoryOnly=false}catch{memoryOnly=true;toast('Хранилище недоступно. Скачайте копию в настройках.')}
+ shell()
+}
+const dayEvents=d=>Object.entries(group().changes||{}).filter(([k])=>k.startsWith(d+"|")).map(([,v])=>v);
+window.api={weekType,dayEvents,group,lessons,date,save,uid,go,esc,icon,toast};
+const action=(a,txt,cls='btn',attrs='')=>'<button type="button" class="'+cls+'" data-action="'+esc(a)+'" '+attrs+'>'+txt+'</button>';
+const ib=(a,i,title,cls='ib',size=19)=>action(a,icon(i,size),cls,'title="'+esc(title)+'" aria-label="'+esc(title)+'"');
+const nav=p=>action('go:'+p,icon(pageMap[p][1],21)+'<span>'+pageMap[p][0]+'</span>'+(p==='tasks'&&openTasks().length?'<small>'+openTasks().length+'</small>':''),'navitem'+(page===p?' active':''),'aria-label="'+pageMap[p][0]+'" title="'+pageMap[p][0]+'" '+(page===p?'aria-current="page"':''));
+const logo='<img src="assets/logo.svg" alt="" width="36" height="36">StaroSTATT';
+function shell(){
+ const g=group();
+ document.documentElement.classList.toggle('contrast',data.contrast);
+ document.documentElement.classList.toggle('still',!data.motion);
+ const rail=$('#rail');
+ rail.innerHTML='<div class="rail-top">'+action('go:home',logo,'logo')+ib('closemenu','x','Закрыть меню','ib mobile')+'</div>'+
+ action('switch',icon('graduation-cap',24)+'<span><b>'+esc(g.name)+'</b><small>'+num(g.students.length,'студент','студента','студентов')+'</small></span>'+icon('chevrons-up-down',16),'group-choose','aria-label="Сменить группу, '+esc(g.name)+'"')+
+ '<nav aria-label="Разделы">'+Object.keys(pageMap).slice(0,7).map(nav).join('')+'</nav><div class="rail-end">'+nav('settings')+nav('help')+'<div class="local">'+icon(memoryOnly?'cloud-off':'hard-drive',16)+(account.user?account.status():memoryOnly?'Только в памяти':g.demo?'Демогруппа':'В этом браузере')+'</div></div>';
+ $('#dock').innerHTML=['home','journal','schedule','tasks'].map(nav).join('')+action('menu',icon('menu',21)+'<span>Ещё</span>','navitem');
+ $('#top').innerHTML=ib('menu','menu','Открыть меню','ib mobile')+'<img class="phone-logo" width="30" height="30" src="assets/logo.svg" alt="StaroSTATT"><h1>'+pageMap[page][0]+'</h1>'+(page==='home'?'<span class="top-date">'+cap(fmt(date(),{weekday:'long',day:'numeric',month:'long'}))+'</span>':'')+'<div class="tools">'+action('search',icon('search',18)+'<span>Поиск</span><kbd>'+(/Mac/.test(navigator.platform)?'⌘':'Ctrl')+' K</kbd>','search','aria-label="Поиск"')+
+ ib('bell','bell','Уведомления','ib bell'+(urgent().length&&data.seen!==signal()?' unread':''),21)+
+ action('profile','<span class="monogram" aria-hidden="true">'+esc(data.name.trim().split(/\s+/).slice(0,2).map(w=>w.charAt(0)).join('').toUpperCase())+'</span><span><b>'+esc(data.name)+'</b><small>'+ (account.user?'Староста':'Гость · Войти')+'</small></span>'+icon('chevron-down',16),'profile','aria-label="Профиль"')+'</div>';
+}
+const signal=()=>group().id+date()+urgent().map(t=>t.id).join();
+const motion=()=>data.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&window.gsap;
+function go(p,d=date(),id){
+ if(!Object.hasOwn(pageMap,p))return;
+ $('#toast').classList.remove('visible');const stay=p===page; if(window.gsap)gsap.killTweensOf(root); root.style.removeProperty('opacity');root.style.removeProperty('transform');
+ page=p;current=d||date();lessonId=id;
+ if(!stay)filter='open';
+ closeMenu();modal.close();
+ const target='#'+p+(p==='schedule'||p==='journal'?'/'+current+(id?'/'+id:''):'');
+ if(location.hash!==target)history.pushState(null,'',target);
+ render(!stay);if(!stay){window.scrollTo(0,0);root.focus({preventScroll:true})}
+}
+function route(){
+ const [p,d,id]=location.hash.slice(1).split('/');
+ page=Object.hasOwn(pageMap,p)?p:'home';current=/^\d{4}-\d\d-\d\d$/.test(d)&&iso(dt(d))===d?d:date();lessonId=id;
+ modal.close();closeMenu();render(true)
+}
+window.onpopstate=route;
+$('.skip').onclick=e=>{e.preventDefault();root.focus()};
+
+function render(animate=false){
+ shell();document.title=pageMap[page][0]+' · StaroSTATT';
+ root.innerHTML='';root.dataset.page=page;
+ const pages={home,schedule,tasks,notes,help,settings,journal:window.renderJournal,reports:window.renderReports,group:window.renderGroup};
+ pages[page](root,current,lessonId);
+ if(animate&&motion()){
+ const tl=gsap.timeline({defaults:{ease:'power3.out',clearProps:'transform,opacity'}});
+ if(page==='home'){
+  tl.from('.welcome-copy>*',{y:13,opacity:0,stagger:.055,duration:.52}).from('.dashboard>.panel',{opacity:0,y:14,duration:.5,stagger:.055},.12);
+  gsap.from('.bar span',{scaleY:.1,duration:.6,stagger:.045,ease:'power2.out',clearProps:'transform'});gsap.from('.contours',{x:18,opacity:0,duration:1.15,ease:'power2.out',clearProps:'transform,opacity'});
+ }else tl.from(root,{opacity:0,y:6,duration:.27})
+ }
+}
+const head=(title,end='')=>'<div class="section-title"><h2>'+title+'</h2>'+end+'</div>';
+const blank=(i,t,button='')=>'<div class="blank">'+icon(i,30)+'<span>'+t+'</span>'+button+'</div>';
+const link=(p,title)=>action('go:'+p,title+icon('arrow-right',16),'link');
+// The banner follows the actual timetable, independently of the day being browsed.
+function nextClass(){
+ const now=new Date().toTimeString().slice(0,5), today=date();
+ const dates=new Set(group().lessons.filter(l=>l.date&&l.date>=today).map(l=>l.date));
+ for(let i=0;i<15+7*group().exceptions.length;i++)dates.add(shift(today,i));
+ for(const day of [...dates].sort()){
+  const l=lessons(day).find(v=>!v.archived&&(day!==today||v.end>now));
+  if(l)return {day,l,live:day===today&&l.start<=now};
+ }
+ return null;
+}
+function banner(){
+ const next=nextClass(),g=group();
+ if(!next)return '<div class="eyebrow">'+icon('calendar-days',17)+esc(g.name)+'</div><h2>В расписании пока пусто</h2><p>Добавьте занятие, чтобы открыть журнал.</p>'+action('newlesson','Добавить пару'+icon('plus',18),'btn primary');
+ const {l,day,live}=next;
+ const when=live?'Идёт сейчас':day===date()?'Сегодня':day===shift(date(),1)?'Завтра':fmt(day,{weekday:'short',day:'numeric',month:'long'});
+ const marked=Object.values(g.marks[day+'|'+l.id]||{}).filter(m=>m.status).length;
+ return '<div class="eyebrow"><i></i>'+(live?when:'Ближайшая пара · '+when)+'</div><h2>'+esc(l.title)+'</h2><p><span>'+icon('clock-3',16)+esc(l.start)+'–'+esc(l.end)+'</span>'+(l.room?'<span>'+icon('map-pin',16)+'Ауд. '+esc(l.room)+'</span>':'')+'<span>'+icon('book-open',16)+esc(l.type)+'</span></p><div class="banner-actions">'+action('next:'+day+':'+l.id,'Открыть журнал'+icon('arrow-up-right',19),'btn primary')+(marked?'<small>Отмечено '+marked+' из '+g.students.length+'</small>':'')+'</div>';
+}
+function home(){
+ root.innerHTML='<section class="welcome"><img class="contours" src="assets/contours.svg" alt=""><div class="welcome-copy">'+banner()+'</div></section>'+
+ '<div class="dashboard"><section class="panel agenda"></section><section class="panel deadlines">'+head('Дедлайны',ib('newtask','plus','Добавить дедлайн','ib add'))+'<div class="pending"></div>'+link('tasks','Все дедлайны')+'</section>'+
+ '<section class="panel stats">'+head('Посещаемость',link('reports','К отчётам'))+stats()+'</section>'+
+ '<section class="panel quick-notes">'+head('Заметки',ib('newnote','plus','Добавить заметку','ib add'))+noteRows(true)+link('notes','Все заметки')+'</section></div>';
+ agenda();pending();
+}
+function stats(){
+ const g=group();let present=0,count=0;
+ const vals=Array.from({length:7},(_,i)=>{
+ const d=shift(date(),i-6);let p=0,n=0;
+ for(const [k,v] of Object.entries(g.marks))if(k.startsWith(d+'|'))for(const m of Object.values(v)){
+ if(m.status){n++;if(['present','late','early'].includes(m.status))p++}
+ }
+ present+=p;count+=n;return {d,v:n?Math.round(p*100/n):null}
+ });
+ return '<div class="stat-body"><div><strong>'+(count?Math.round(present*100/count)+'%':'—')+'</strong><p>За 7 дней</p></div><div class="bars">'+vals.map(({d,v})=>action('journalday:'+d,'<span style="height:'+(v===null?4:Math.max(3,v*.72))+'px"></span>'+names[weekday(d)],'bar','title="'+fmt(d)+' · '+(v===null?'Нет отметок':v+'%')+'"')).join('')+'</div></div>'
+}
+function agenda(){
+ const el=$('.agenda');
+ const month=cap(fmt(current,{month:'long'}))+(current.slice(0,4)!==date().slice(0,4)?' '+current.slice(0,4):'');
+ el.innerHTML=head('Расписание','<div class="week-nav">'+ib('week:-7','chevron-left','Прошлая неделя')+action('pickdate',month,'month')+ib('week:7','chevron-right','Следующая неделя')+'</div>')+
+ '<div class="week">'+names.map((n,i)=>{
+ const day=shift(monday(current),i);
+ return action('day:'+day,n+'<b>'+dt(day).getDate()+'</b><span class="day-dots" aria-hidden="true">'+('<i></i>'.repeat(Math.min(5,lessons(day).length)))+'</span>','weekday'+(day===current?' chosen':'')+(day===date()?' now':''),'aria-label="'+fmt(day)+', '+num(lessons(day).length,'пара','пары','пар')+'" aria-pressed="'+(day===current)+'"')
+ }).join('')+'</div>'+lessonRows()+(page==='home'?link('schedule','Всё расписание'):'');
+}
+function lessonRows(){
+ const list=lessons(current),time=new Date().toTimeString().slice(0,5);
+ if(!list.length)return blank('coffee','На этот день пар нет',action('newlesson',icon('plus',17)+'Добавить пару','btn'));
+ return '<div class="lessons">'+list.map(l=>{
+ const live=current===date()&&l.start<=time&&time<l.end;
+ const [i,c]=/математ|алгебр|анализ/i.test(l.title)?['calculator','sage']:/программ|информ|разработ/i.test(l.title)?['code-xml','blue']:/язык|англ/i.test(l.title)?['languages','orange']:/физик|хими/i.test(l.title)?['atom','green']:['book-open','sage'];
+ const marks=Object.values(group().marks[current+'|'+l.id]||{}).filter(m=>m.status).length;
+ return '<div class="lesson">'+action('journal:'+l.id,'<span class="time"><b>'+l.start+'</b><small>'+l.end+'</small></span><span class="subject-icon '+c+'">'+icon(i,23)+'</span><span class="lesson-info"><b>'+esc(l.title)+'</b><small>'+esc(l.type)+(l.room?' · Ауд. '+esc(l.room):'')+(l.archived?' · Архив':'')+'</small></span>'+(live?'<em class="live">Сейчас</em>':marks?'<em class="marked">'+marks+'/'+group().students.length+'</em>':'')+icon('chevron-right',17),'lesson-link','title="Открыть журнал"')+(page==='schedule'&&!l.archived?ib('editlesson:'+l.id,'pencil','Изменить пару'):'')+'</div>'
+ }).join('')+'</div>';
+}
+function schedule(){renderCalendar(root,current)}
+function taskRows(items,mode='list'){
+ return items.map(t=>'<div class="task-row'+(t.done?' done':'')+'">'+
+ ib('check:'+t.id,'check',t.done?'Вернуть задачу':'Завершить задачу','tick',14)+action('task:'+t.id,'<b>'+esc(t.title)+'</b><small><span class="'+(t.due<=date()?'red':t.due===shift(date(),1)?'amber':'')+'">'+icon('calendar',14)+(t.due<date()&&!t.done?'Просрочено · ':'')+pretty(t.due)+'</span>'+(t.subject?'<i>·</i>'+esc(t.subject):'')+'</small>'+(mode==='list'&&t.details?'<span class="details">'+esc(t.details)+'</span>':''),'task-text')+(mode==='list'?ib('task:'+t.id,'pencil','Изменить дедлайн'):'')+'</div>').join('')
+}
+function pending(){
+ $('.pending').innerHTML=taskRows(openTasks().slice(0,4),'mini')||blank('party-popper','Все задачи выполнены')
+}
+function tasks(){
+ const list=filter==='open'?openTasks():group().tasks.filter(t=>t.done);
+ root.innerHTML='<section class="panel pad task-list">'+head('<span class="tabs">'+action('filter:open','Активные '+openTasks().length,filter==='open'?'selected':'')+action('filter:done','Готовые',filter==='done'?'selected':'')+'</span>',action('newtask',icon('plus',17)+'Добавить','btn primary'))+(taskRows(list)||blank('check-check',filter==='open'?'Нет активных дедлайнов':'Пока нет выполненных задач'))+'</section>'
+}
+function noteRows(mini){
+ const list=group().notes.slice().sort((a,b)=>Number(b.pinned)-Number(a.pinned));
+ if(!list.length)return blank('sticky-note','Пока нет заметок');
+ return '<div class="note-rows">'+list.slice(0,mini?2:undefined).map(n=>action('note:'+n.id,'<b>'+(n.pinned?icon('pin',15):'')+esc(n.title)+'</b><span>'+esc(n.text)+'</span>','note-row')).join('')+'</div>'
+}
+function notes(){root.innerHTML='<section class="panel pad all-notes">'+head('Заметки группы',action('newnote',icon('plus',18)+'Добавить','btn primary'))+noteRows(false)+'</section>'}
+function help(){
+ root.innerHTML='<section class="panel pad help">'+head('Как пользоваться StaroSTATT')+[
+ ['Как начать со своей группой?','Нажмите на название группы в меню, создайте новую и добавьте студентов списком или из Excel. Данные демогруппы останутся отдельно.'],
+ ['Как задать расписание?','Выберите день в расписании и нажмите «Добавить пару». Можно создать разовую пару или повторять её еженедельно, по чётным либо нечётным неделям. Нажмите на тип недели под списком, если в вашем вузе другая чётность.'],
+ ['Как отмечать посещаемость?','Откройте нужную пару. Поставьте отметки студентам по одному или всем сразу и исправьте исключения. Изменения сохраняются автоматически. В отчёты попадут только выставленные отметки.'],
+ ['Как передать отчёт куратору?','В отчётах выберите период и предмет. Скачайте таблицу Excel или CSV или выберите сохранение в PDF в окне печати.'],
+ ['Где хранятся данные?','В гостевом режиме данные остаются в браузере. В аккаунте изменения отправляются в облако. Проверяйте статус сохранения перед выходом. В настройках можно скачать файл со всеми данными. Храните его в безопасном месте. При очистке браузера данные могут быть удалены.'],
+ ['Как быстро найти нужное?','Нажмите на лупу или сочетание Ctrl + K (на Mac — ⌘ K). Поиск работает по разделам, студентам, заметкам, дедлайнам и расписанию.']
+ ].map(([q,a])=>'<details><summary>'+q+'</summary><p>'+a+'</p></details>').join('')+'<p class="fine">StaroSTATT · Эмиль Исиев · <a href="legacy.html">Прежний журнал</a></p></section>'
+}
+function settings(){
+ root.innerHTML='<section class="panel pad settings">'+head('Профиль и интерфейс')+
+ '<div class="pref"><span>'+(account.user?esc(account.user.email):'Гостевой режим')+'</span>'+action('profile',account.user?'Кабинет':'Войти или зарегистрироваться','btn primary')+'</div><div class="pref"><span>Имя старосты</span>'+action('rename',esc(data.name)+icon('pencil',16))+'</div>'+
+ [['motion','Анимации интерфейса'],['contrast','Увеличенный контраст']].map(([key,title])=>'<label class="pref">'+title+'<input type="checkbox" data-pref="'+key+'" '+(data[key]?'checked':'')+'></label>').join('')+
+ '<div class="pref"><span>Текущая группа</span>'+action('switch',esc(group().name)+icon('chevrons-up-down',16))+'</div></section>'+
+ '<section class="panel pad settings">'+head('Резервная копия')+'<p>Для переноса гостевых групп используйте файл или войдите и выберите «Скопировать гостевую группу». Скачайте копию перед очисткой данных или сменой устройства.</p><div class="row">'+action('backup',icon('download',17)+'Скачать копию','btn primary')+action('restore',icon('upload',17)+'Восстановить')+'<input hidden type="file" id="backup-file" accept=".json"></div></section>'
+}
+function show(title,body,submit,button='Сохранить',extra=''){
+ closeMenu();
+ modal.innerHTML='<div class="section-title"><h2 id="modal-heading">'+title+'</h2>'+ib('close','x','Закрыть')+'</div>'+(submit?'<form>'+body+'<span class="error" role="alert"></span><footer>'+extra+action('close','Отмена')+'<button class="btn primary">'+button+'</button></footer></form>':body);
+ if(submit)modal.querySelector('form').onsubmit=e=>{
+ e.preventDefault();const obj=Object.fromEntries(new FormData(e.target));for(const k in obj)obj[k]=obj[k].trim();
+ const err=submit(obj);if(err){modal.querySelector('.error').textContent=err;return}
+ modal.close()
+ };
+ if(!modal.open)modal.showModal();
+ modal.querySelector('input:not([type=checkbox]),textarea')?.focus();
+ if(motion())gsap.fromTo(modal,{opacity:0,y:9,scale:.98},{opacity:1,y:0,scale:1,duration:.22,clearProps:'transform,opacity',overwrite:true});
+}
+modal.onclick=e=>{if(e.target===modal&&!$('#credentials')?.inert){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}};
+const input=(title,name,value='',type='text',attrs='required maxlength="90"')=>'<label>'+title+'<input '+attrs+' type="'+type+'" name="'+name+'" value="'+esc(value)+'"></label>';
+const select=(title,name,values,selected)=>'<label>'+title+'<select name="'+name+'">'+Object.entries(values).map(([v,s])=>'<option value="'+esc(v)+'" '+(selected===v?'selected':'')+'>'+esc(s)+'</option>').join('')+'</select></label>';
+const area=(title,name,value='')=>'<label>'+title+'<textarea name="'+name+'" maxlength="3000" rows="4">'+esc(value)+'</textarea></label>';
+const delBtn=(type,id)=>id?ib(type+':'+id,'trash-2','Удалить','ib danger'):'';
+function confirmChange(what,explain,fn,button='Удалить'){show(what,'<p>'+explain+'</p>',()=>{fn();save();render()},button)}
+function task(id){
+ const list=group().tasks,t=list.find(t=>t.id===id);
+ show(t?'Дедлайн':'Новый дедлайн',input('Задача','title',t?.title)+input('Предмет или категория','subject',t?.subject,'text','maxlength="60"')+input('Срок сдачи','due',t?.due||date(),'date','required min="0001-01-01" max="9999-12-31"')+area('Подробности','details',t?.details),o=>{
+ if(!o.title)return 'Введите название задачи';
+ if(t)Object.assign(t,o);else{list.push({...o,done:false,id:uid()});filter='open'}
+ save();render();toast('Дедлайн сохранён')
+ },'Сохранить',delBtn('deltask',id))
+}
+function note(id){
+ const list=group().notes,n=list.find(n=>n.id===id);
+ show(n?'Заметка':'Новая заметка',input('Заголовок','title',n?.title)+area('Текст','text',n?.text)+'<label class="inline"><input name="pinned" type="checkbox" '+(n?.pinned?'checked':'')+'>Закрепить сверху</label>',o=>{
+ if(!o.title)return 'Введите заголовок';
+ o.pinned=!!o.pinned;
+ if(n)Object.assign(n,o);else list.unshift({...o,id:uid()});save();render();toast('Заметка сохранена')
+ },'Сохранить',delBtn('delnote',id))
+}
+let guestData=data,guestError=readError;
+function profile(){
+ const user=account.user;
+ const name=action('rename',esc(data.name)+icon('pencil',16),'btn');
+ const guest='<p>Гостевые группы хранятся на этом устройстве. После входа вы сможете скопировать нужную группу в свой кабинет.</p>'+
+ action('login','Войти по почте','btn primary full')+action('register','Создать аккаунт','btn full');
+ const logged=user?'<p>'+esc(user.email)+'</p>'+account.status()+
+ (user.error?action('sync','Повторить сохранение','btn full'):'')+
+ action('importguest','Скопировать гостевую группу','btn full')+
+ action('backup','Скачать резервную копию','btn full')+
+ action('logout','Выйти из аккаунта','btn full'):'';
+ show(user?'Личный кабинет':'Гостевой режим','<div class="row">'+name+'</div>'+(user?logged:guest));
+}
+function credentials(mode){
+ const signup=mode==='register',reset=mode==='reset';
+ const title=reset?'Сброс пароля':signup?'Регистрация':'Вход в StaroSTATT';
+ show(title,'<form id="credentials">'+(signup?input('Имя','name','','text','autocomplete="given-name" required maxlength="32"'):'')+
+ input('Электронная почта','email','','email','required autocomplete="username"')+
+ (reset?'':input('Пароль','password','','password','required autocomplete="'+(signup?'new':'current')+'-password" minlength="'+(signup?'8':'6')+'" maxlength="256"')+
+ (signup?input('Повторите пароль','repeat','','password','required autocomplete="new-password"'):'<div hidden id="recover">'+input('Прежний пароль для расшифровки журнала','old','','password','autocomplete="off"')+'</div>'))+
+ '<p class="fine">'+(reset?'На почту придёт ссылка для сброса. Для расшифровки прежнего журнала понадобится старый пароль или резервная копия.':'Вход на время этой вкладки. Журнал шифруется вашим паролем. Сохраняйте копии на случай его потери.')+'</p>'+
+ '<span class="error" role="alert"></span><button class="btn primary">'+(reset?'Получить ссылку':signup?'Создать аккаунт':'Войти')+'</button>'+
+ action(signup||reset?'login':'register',signup||reset?'Вернуться ко входу':'Создать аккаунт','link')+
+ (!signup&&!reset?action('reset','Забыли пароль?','link'):'')+'</form>');
+ const form=$('#credentials'),error=form.querySelector('.error');
+ form.onsubmit=async e=>{
+  e.preventDefault();
+  const values=Object.fromEntries(new FormData(form));
+  if(signup&&(!values.name.trim()||values.password!==values.repeat)){error.textContent='Укажите имя и проверьте совпадение паролей.';return}
+  error.textContent='';form.inert=true;modal.querySelector('.ib').disabled=true;
+  const btn=form.querySelector('.primary'),label=btn.textContent;btn.textContent='Подключение…';
+  try{
+   const workspace=await account.login({...values,name:values.name?.trim(),mode,empty,validate,notify:toast});
+   if(reset){modal.close();toast('Если адрес зарегистрирован, проверьте почту.');return}
+   guestData=data;guestError=readError;data=workspace;readError=false;memoryOnly=false;
+   modal.close();form.reset();go('home');toast('Личный кабинет открыт')
+  }catch(err){
+   error.textContent=account.message(err);
+   if(err.code==='unlock'&&$('#recover'))$('#recover').hidden=false;
+  }finally{form.inert=false;modal.querySelector('.ib').disabled=false;btn.textContent=label}
+ }
+}
+modal.addEventListener('cancel',e=>{if($('#credentials')?.inert)e.preventDefault()});
+async function signOut(accept=false){
+ if(account.user?.busy){toast('Завершается синхронизация. Повторите выход через несколько секунд.');return}
+ if(account.user?.dirty&&!accept){
+  show('Есть несохранённые данные','<p>Перед выходом скачайте копию. При выходе изменения вне облака будут потеряны.</p>'+action('backup','Скачать копию','btn full')+action('discard','Выйти без сохранения','btn danger full'));return;
+ }
+ try{
+  await account.logout();data=guestData;readError=guestError;memoryOnly=readError;
+  go('home');toast('Открыт гостевой режим')
+ }catch(e){toast(account.message(e))}
+}
+function importGuest(){
+ const options=Object.fromEntries(guestData.groups.map(g=>[g.id,g.name]));
+ show('Копия группы',select('Группа с этого устройства','source',options,guestData.active)+'<p class="fine">Список, расписание, отметки и задачи будут добавлены в ваш облачный кабинет. Гостевой журнал останется на устройстве.</p>',o=>{
+  const g=structuredClone(guestData.groups.find(g=>g.id===o.source));g.id=uid();
+  while(data.groups.some(v=>v.name===g.name))g.name+=' (копия)';
+  data.groups.push(g);data.active=g.id;save();go('group')
+ },'Скопировать')
+}
+function reschedule(id){
+ const g=group(),l=g.lessons.find(x=>x.id===id),source=current,key=source+'|'+id;
+ if(!l)return;
+ if(Object.keys(g.marks[key]||{}).length){show('В журнале есть отметки','<p>Чтобы случайно не потерять отметки, перенос и отмена доступны только для незаполненных занятий.</p>'+action('journal:'+id,'Открыть журнал','btn primary full'));return}
+ show('Перенос занятия',input('Новая дата','day',shift(source,1),'date','required min="0001-01-01" max="9999-12-31"')+
+ '<div class="pair">'+input('Начало','start',l.start,'time')+input('Конец','end',l.end,'time')+'</div>'+input('Аудитория','room',l.room,'text','maxlength="30"'),o=>{
+  if(o.start>=o.end)return 'Проверьте время окончания';
+  if(o.day===source&&o.start===l.start&&o.end===l.end&&o.room===l.room)return 'Измените дату, время или аудиторию';
+  if(lessons(o.day).some(v=>!(v.id===id&&source===o.day)&&!v.archived&&o.start<v.end&&o.end>v.start))return 'На это время уже назначена пара';
+  const moved={...l,room:o.room,start:o.start,end:o.end,id:uid(),date:o.day,weekday:weekday(o.day),parity:'once',movedFrom:source};
+  (g.changes??={})[key]={id,title:l.title,start:l.start,end:l.end,movedTo:o.day,copy:moved.id};
+  g.exceptions.push(key);g.lessons.push(moved);save();go('schedule',o.day);toast('Пара перенесена')
+ },'Перенести')
+}
+function cancelClass(id){
+ const g=group(),l=g.lessons.find(x=>x.id===id),key=current+'|'+id;
+ if(!l)return;
+ if(Object.keys(g.marks[key]||{}).length){show('В журнале есть отметки','<p>Отменить можно только незаполненное занятие.</p>');return}
+ confirmChange('Отменить пару?',esc(l.title)+' · '+fmt(current)+'. Её можно будет восстановить в расписании.',()=>{
+  (g.changes??={})[key]={id,title:l.title,start:l.start,end:l.end,movedTo:''};g.exceptions.push(key)
+ },'Отменить пару')
+}
+function reinstate(d,id){
+ const g=group(),key=d+'|'+id,event=g.changes?.[key];if(!event)return;
+ if(event.copy&&Object.keys(g.marks[event.movedTo+'|'+event.copy]||{}).length){show('В журнале есть отметки','<p>Перенесённое занятие уже заполнено. Оно сохранено на новой дате.</p>');return}
+ confirmChange('Восстановить пару?',esc(event.title)+' · '+fmt(d)+' · '+esc(event.start)+(event.copy?'. Перенесённая копия исчезнет.':''),()=>{
+  if(event.copy)g.lessons=g.lessons.filter(l=>l.id!==event.copy);
+  delete g.changes[key];g.exceptions=g.exceptions.filter(k=>k!==key)
+ },'Восстановить')
+}
+function editLesson(id){
+ const g=group(),l=g.lessons.find(l=>l.id===id);
+ const types=['Лекция','Практика','Семинар','Лабораторная','Консультация','Экзамен'];
+ show(l?'Изменить пару':'Добавить пару',input('Предмет','title',l?.title)+input('Преподаватель','teacher',l?.teacher,'text','maxlength="90"')+'<div class="pair">'+input('Дата','day',current,'date','required min="0001-01-01" max="9999-12-31"')+input('Аудитория','room',l?.room,'text','maxlength="30"')+'</div><div class="pair">'+input('Начало','start',l?.start||'09:00','time')+input('Конец','end',l?.end||'10:30','time')+'</div>'+select('Вид занятия','type',Object.fromEntries(types.map(v=>[v,v])),l?.type)+select('Повторять','parity',{once:'Только в эту дату',all:'Каждую неделю',odd:'По нечётным неделям',even:'По чётным неделям'},l&&!l.date?l.parity:'once')+(l&&!l.date?'<p class="fine">Изменения затронут всю серию. Уже заполненные занятия сохранятся в журнале.</p>':''),o=>{
+ if(!o.title)return 'Введите название предмета';
+ if(o.start>=o.end)return 'Конец занятия должен быть позже начала';
+ if(!['once','all',weekType(o.day)].includes(o.parity))return 'Выбранная дата не совпадает с чётностью недели';
+ const newLesson={...o,id:l?.id||uid(),weekday:weekday(o.day),date:o.parity==='once'?o.day:''};delete newLesson.day;
+ if(l){
+   Object.assign(l,newLesson);
+   const key=o.day+'|'+id;
+   if(g.history[key])g.history[key]={title:o.title,type:o.type,start:o.start,end:o.end,room:o.room,teacher:o.teacher};
+  }else g.lessons.push(newLesson);
+ current=o.day;save();go('schedule',current);toast('Расписание сохранено')
+ },'Сохранить',delBtn('dellesson',id))
+ if(l&&!l.movedFrom)modal.querySelector('footer').insertAdjacentHTML('beforebegin','<div class="row">'+action('reschedule:'+id,'Перенести')+action('cancelclass:'+id,'Отменить пару','btn danger')+'</div>')
+
+}
+function delLesson(id){
+ const g=group(),l=g.lessons.find(l=>l.id===id);
+ show('Удалить занятие?',(l.date?'':select('Что удалить','range',{one:'Пару за '+fmt(current),all:'Всю серию'},'one'))+'<p>Заполненные занятия останутся в журнале и отчётах.</p>',o=>{
+ if(o.range==='one')g.exceptions.push(current+'|'+id);else g.lessons=g.lessons.filter(x=>x.id!==id);
+ save();render()
+ },'Удалить')
+}
+function search(){
+ show('Поиск','<input type="search" placeholder="Предмет, студент или задача" aria-label="Поисковый запрос" id="query"><div id="results"></div>');
+ const q=$('#query'),g=group();
+ const all=[...Object.entries(pageMap).map(([k,[v,i]])=>['go:'+k,i,v,'Раздел']),
+ ...g.students.map(s=>['student:'+s.id,'user-round',s.name,'Студент']),
+ ...g.tasks.map(t=>['task:'+t.id,'circle-check-big',t.title,t.subject]),
+ ...g.notes.map(n=>['note:'+n.id,'sticky-note',n.title,'Заметка',n.text]),
+ ...g.lessons.map(l=>['findlesson:'+l.id,'calendar-days',l.title,(l.date?fmt(l.date):names[l.weekday])+' · '+l.start])];
+ q.oninput=()=>{
+ const items=all.filter(a=>a.slice(2).join(' ').toLowerCase().includes(q.value.toLowerCase().trim())).slice(0,20);
+ $('#results').innerHTML=items.map(([a,i,t,s])=>action(a,icon(i,18)+esc(t)+'<small>'+esc(s)+'</small>','option')).join('')||'<p>Ничего не найдено</p>'
+ };q.oninput();q.onkeydown=e=>{if(e.key==='Enter')$('#results button')?.click()}
+}
+function showGroups(){
+ show('Учебные группы',data.groups.map(g=>action('group:'+g.id,icon('graduation-cap',22)+esc(g.name)+'<small>'+(g.demo?'Демо · ':'')+g.students.length+'</small>'+(g.id===data.active?icon('check',18):''),'option')).join('')+action('newgroup',icon('plus',18)+'Создать группу','btn primary full')+(data.groups.length>1?action('deletegroup','Удалить текущую группу','btn danger full'):''))
+}
+function newGroup(){
+ show('Новая группа',input('Название группы','name','','text','required maxlength="45" placeholder="Например, ИВТ-21"')+'<p class="fine">У каждой группы своё расписание, журнал и задачи.</p>',o=>{
+ if(!o.name||data.groups.some(g=>g.name.toLowerCase()===o.name.toLowerCase()))return 'Укажите новое название группы';
+ const g=empty(o.name);data.groups.push(g);data.active=g.id;save();go('group')
+ },'Создать')
+}
+function backup(){
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({version:2,data})],{type:'application/json'}));a.download='StaroSTATT-'+date()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)
+}
+function validate(d){
+ const id=s=>typeof s==='string'&&/^[a-z0-9-]+$/i.test(s)&&!(s in Object.prototype);
+ const str=s=>typeof s==='string',day=s=>str(s)&&/^\d{4}-\d\d-\d\d$/.test(s)&&iso(dt(s))===s;
+ const list=(a,test)=>Array.isArray(a)&&a.every(x=>id(x.id)&&test(x));
+ const lesson=x=>str(x.title)&&str(x.type)&&[x.start,x.end].every(v=>str(v)&&/^\d\d:\d\d$/.test(v));
+ const dict=(o,test)=>o&&o.constructor===Object&&Object.entries(o).every(([k,v])=>day(k.split('|')[0])&&id(k.split('|')[1])&&k.split('|').length===2&&test(v));
+ return str(d.name)&&list(d.groups,g=>str(g.name)&&Array.isArray(g.exceptions)&&list(g.students,s=>str(s.name))&&list(g.tasks,t=>str(t.title)&&day(t.due))&&list(g.notes,n=>str(n.title))&&list(g.lessons,l=>lesson(l)&&(!l.date||day(l.date))&&Number.isInteger(l.weekday))&&dict(g.history,lesson)&&dict(g.marks,m=>Object.entries(m).every(([k,r])=>id(k)&&['','present','absent','excused','late','early'].includes(r.status)&&str(r.note)&&Number.isInteger(r.answers))))&&d.groups.some(g=>g.id===d.active)
+}
+document.addEventListener('change',async e=>{
+ const el=e.target;
+ if(el.dataset.pref){data[el.dataset.pref]=el.checked;save()}
+ if(el.id==='backup-file'&&el.files[0]){
+ try{
+ const obj=JSON.parse(await el.files[0].text());if(obj.version!==2||!validate(obj.data))throw Error();
+ show('Восстановить данные?','<p>Файл заменит все текущие группы и настройки. Сначала скачайте копию, если они вам нужны.</p>',()=>{data=obj.data;readError=false;save();go('home')},'Восстановить')
+ }catch{toast('Не удалось прочитать копию StaroSTATT этой версии')}
+ el.value=''
+ }
+});
+function closeMenu(){document.body.classList.remove('menu-open');document.querySelector('main').inert=false;$('#dock').inert=false}
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape')closeMenu();
+ if((e.metaKey||e.ctrlKey)&&e.code==='KeyK'&&!$('dialog[open]')){e.preventDefault();search()}
+});
+$('#veil').onclick=closeMenu;
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button[data-action]');if(!b)return;
+ const [a,id,ref]=b.dataset.action.split(':'),g=group();
+ switch(a){
+ case 'menu': document.body.classList.add('menu-open');$('main').inert=true;$('#dock').inert=true;$('#rail .mobile').focus();break;
+ case 'closemenu':closeMenu();break;
+ case 'close':modal.close();break;
+ case 'go':go(id,id==='schedule'?current:date());break;
+ case 'search':search();break;
+ case 'switch':showGroups();break;
+ case 'newgroup':newGroup();break;
+ case 'deletegroup':if(data.groups.length>1)show('Удалить группу?', '<p>Будут удалены список студентов, отметки, расписание и задачи. Для подтверждения введите название группы <b>'+esc(g.name)+'</b>.</p>'+input('Название группы','confirm'), o=>{
+  if(o.confirm!==g.name)return 'Название не совпадает';
+  data.groups=data.groups.filter(x=>x.id!==g.id);data.active=data.groups[0].id;save();go('home')
+ },'Удалить');break;
+ case 'group':data.active=id;save();go('home');break;
+ case 'reschedule':reschedule(id);break;
+ case 'cancelclass':cancelClass(id);break;
+ case 'reinstate':reinstate(id,ref);break;
+ case 'profile':profile();break;
+ case 'register':case 'login':case 'reset':credentials(a);break;
+ case 'importguest':importGuest();break;
+ case 'logout':case 'discard':signOut(a==='discard');break;
+ case 'sync':save();modal.close();break;
+ case 'rename':show('Профиль',input('Ваше имя','name',data.name,'text','required maxlength="32"'),o=>{if(!o.name)return 'Укажите имя';data.name=o.name;save();render()});break;
+ case 'bell':data.seen=signal();save();show('Уведомления',urgent().length?'<p>Дедлайны до завтра включительно</p>'+taskRows(urgent(),'mini'):blank('bell','Срочных дел нет'));break;
+ case 'day':case 'week':{
+ const d=a==='day'?id:shift(current,+id);
+ if(page==='schedule')go('schedule',d);else{current=d;agenda()}
+ if(motion()&&$('.lessons'))gsap.from('.lessons',{x:a==='week'?Math.sign(+id)*12:0,y:4,opacity:.35,duration:.23,clearProps:'opacity,transform'});
+ break}
+ case 'pickdate':show('Перейти к дате',input('Дата','day',current,'date','required min="0001-01-01" max="9999-12-31"'),o=>{if(page==='home'){current=o.day;agenda()}else go('schedule',o.day)},'Перейти');break;
+ case 'next':go('journal',id,ref);break;
+ case 'journal':go('journal',current,id);break;
+ case 'journalday':go('journal',id);break;
+ case 'student':{const student=g.students.find(s=>s.id===id);go('group');const inp=$('.gr-panel input');inp.value=student.name;inp.dispatchEvent(new Event('input',{bubbles:true}));break}
+ case 'findlesson':{
+ const l=g.lessons.find(v=>v.id===id);let d=l.date||date();
+ if(!l.date)for(let i=0;i<366;i++){d=shift(date(),i);if(lessons(d).some(x=>x.id===id))break}
+ go('schedule',d);break}
+ case 'flip':confirmChange('Поменять чётность недель?','Чётные и нечётные недели в расписании группы поменяются местами. Уже выставленные отметки сохранятся.',()=>g.flip=!g.flip,'Поменять');break;
+ case 'newlesson':case 'editlesson':editLesson(id);break;
+ case 'dellesson':delLesson(id);break;
+ case 'filter':filter=id;tasks();break;
+ case 'newtask':case 'task':task(id);break;
+ case 'newnote':case 'note':note(id);break;
+ case 'deltask':confirmChange('Удалить дедлайн?','Задача будет удалена из списка группы.',()=>g.tasks=g.tasks.filter(t=>t.id!==id));break;
+ case 'delnote':confirmChange('Удалить заметку?','Текст заметки будет удалён.',()=>g.notes=g.notes.filter(t=>t.id!==id));break;
+ case 'check':{
+ const t=g.tasks.find(v=>v.id===id);t.done=!t.done;
+ b.disabled=true;const inside=modal.contains(b);b.closest('.task-row').classList.toggle('done',t.done);save();
+ const update=()=>{if(page==='home')pending();if(page==='tasks')tasks();if(inside&&modal.open&&modal.querySelector('#modal-heading').textContent==='Уведомления')modal.close()};
+ if(motion())gsap.to(b.closest('.task-row'),{opacity:0,x:12,delay:.13,duration:.17,onComplete:update});else update();
+ toast(t.done?'Задача выполнена':'Задача возвращена');
+ if(!inside)$('#toast').insertAdjacentHTML('beforeend',action('undoTask:'+id,'Отменить','undo-task'));
+ break}
+ case 'undoTask':{
+  const t=g.tasks.find(v=>v.id===id);
+  if(t){t.done=!t.done;save();if(page==='home')pending();if(page==='tasks')tasks();toast('Действие отменено')}
+  break}
+ case 'backup':backup();break;case 'restore':$('#backup-file').click();break;
+ }
+});
+matchMedia('(max-width: 860px)').addEventListener('change',closeMenu);
+let lastDay=date(),lastTime=new Date().toTimeString().slice(0,5);
+setInterval(()=>{
+ if($('dialog[open]'))return;
+ const time=new Date().toTimeString().slice(0,5);
+ if(lastDay!==date()){
+  if(current===lastDay&&page==='home')current=date();
+  lastDay=date();if(page==='home'||page==='tasks')render();else shell();
+ }else if(page==='home'&&lessons(date()).some(l=>[l.start,l.end].some(t=>t>lastTime&&t<=time))){
+  if(current===date())agenda();
+  $('.welcome-copy').innerHTML=banner();
+ }
+ lastTime=time;
+},15000);
+save();route();
+})();

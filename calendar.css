@@ -1,0 +1,266 @@
+.cal {
+ container: calendar / inline-size;
+}
+.cal-inner {
+ --cal-inset: clamp(12px, 2.45cqi, 30px);
+ padding: var(--cal-inset);
+}
+.cal-toolbar, .cal-period, .cal-period-name, .cal-period-tools,
+.cal-actions, .cal-modes, .cal-arrows, .cal-agenda-head {
+ display: flex;
+ align-items: center;
+}
+.cal-toolbar, .cal-period, .cal-agenda-head {
+ justify-content: space-between;
+ gap: 12px;
+}
+.cal-toolbar, .cal-period {flex-wrap: wrap}
+.cal-toolbar {
+ padding-bottom: 17px;
+ border-bottom: 1px solid var(--line);
+}
+.cal-modes {
+ display: inline-grid;
+ grid-template-columns: repeat(3, 1fr);
+ background: var(--bg);
+ border: 1px solid var(--line);
+ border-radius: 12px;
+ padding: 3px;
+}
+.cal-modes button {
+ min-height: 36px;
+ padding: 0 clamp(9px, 1.7cqi, 23px);
+ color: var(--muted);
+ font-size: 13px;
+ border: 1px solid transparent;
+ border-radius: 9px;
+}
+.cal-modes [aria-pressed="true"] {
+ background: var(--surface);
+ color: var(--accent);
+ border-color: var(--line);
+ box-shadow: var(--shadow);
+ font-weight: 800;
+}
+.cal-actions, .cal-period-tools {gap: 7px; flex-wrap: wrap}
+.cal-period {padding: 17px 0}
+.cal-period-name {gap: 12px; min-width: 0}
+.cal-period-name h2 {overflow-wrap: anywhere}
+.cal-arrows {
+ border: 1px solid var(--line);
+ border-radius: 10px;
+ flex: none;
+}
+.cal-arrow {
+ display: grid;
+ place-items: center;
+ width: 40px;
+ min-height: 42px;
+ border-radius: 9px;
+}
+.cal-arrow + .cal-arrow {border-left: 1px solid var(--line); border-radius: 0 9px 9px 0}
+.cal-date-pick, .cal-parity {
+ display: inline-flex;
+ align-items: center;
+ justify-content: center;
+ gap: 6px;
+ min-height: 44px;
+ padding: 0 10px;
+ border-radius: 9px;
+ font-size: 13px;
+ color: var(--accent);
+}
+.cal-parity {background: var(--soft)}
+.cal-weekstrip, .cal-month-labels, .cal-month-grid {
+ display: grid;
+ grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.cal-weekstrip {gap: clamp(3px, 1cqi, 10px)}
+.cal-weekday {
+ display: grid;
+ justify-items: center;
+ align-content: center;
+ gap: 3px;
+ min-height: clamp(58px, 8cqi, 82px);
+ border: 1px solid transparent;
+ border-radius: 12px;
+ background: var(--bg);
+ color: var(--muted);
+ font-size: 12px;
+}
+.cal-weekday strong {font-size: 18px; color: var(--ink); line-height: 1.2}
+.cal-weekday.is-today {border-color: var(--accent)}
+.cal-weekday.is-selected {background: var(--accent); color: white}
+.cal-weekday.is-selected strong {color: inherit}
+.cal-dots {display: flex; gap: 2px; min-height: 3px; color: var(--accent)}
+.cal-dots i {width: 3px; height: 3px; border-radius: 50%; background: currentColor}
+.cal-weekday.is-selected .cal-dots {color: white}
+.cal-agenda {margin-top: 21px}
+.cal-agenda-head {margin-bottom: 8px; min-height: 29px}
+.cal-agenda-head h3 {font-size: clamp(16px, 2cqi, 20px)}
+.cal-agenda-head small {flex: none; font-weight: 700}
+.cal-lesson {
+ display: grid;
+ grid-template-columns: minmax(0, 1fr) auto;
+ align-items: stretch;
+ min-width: 0;
+ border-top: 1px solid var(--line);
+}
+.cal-journal {
+ grid-column: 1;
+ display: grid;
+ grid-template-columns: 61px minmax(0, 1fr) auto;
+ align-items: center;
+ justify-items: start;
+ gap: 12px;
+ min-height: 72px;
+ padding: 10px 8px;
+ border-radius: 9px;
+ text-align: left;
+}
+.cal-journal:last-child {grid-column: 1 / -1}
+.cal-time, .cal-lesson-text {display: grid; min-width: 0}
+.cal-time {font-variant-numeric: tabular-nums; align-self: center}
+.cal-time span, .cal-details {font-size: 12px; color: var(--muted)}
+.cal-lesson-text {gap: 4px; overflow-wrap: anywhere}
+.cal-lesson-text strong {font-size: 15px; line-height: 1.32}
+.cal-details {display: flex; flex-wrap: wrap; gap: 4px 12px; font-weight: 550}
+.cal-details span {min-width: 0}
+.cal-details svg {margin-right: 4px}
+.cal-lesson-end {display: flex; align-items: center; gap: 8px; color: var(--muted)}
+.cal-live, .cal-marks {
+ display: inline-flex;
+ align-items: center;
+ gap: 4px;
+ min-height: 25px;
+ border-radius: 7px;
+ padding: 2px 6px;
+ background: var(--bg);
+ font-size: 12px;
+ font-weight: 750;
+ white-space: nowrap;
+}
+.cal-live, .cal-marks.has-marks {background: var(--soft); color: var(--accent)}
+.cal-edit {
+ display: grid;
+ place-items: center;
+ align-self: center;
+ width: 44px;
+ height: 44px;
+ border-radius: 9px;
+ color: var(--accent);
+}
+.cal-empty, .cal-event {
+ display: flex;
+ gap: 10px;
+ padding: 14px 12px;
+ border-top: 1px solid var(--line);
+}
+.cal-empty {
+ align-items: center;
+ min-height: 58px;
+ color: var(--muted);
+}
+.cal-event {justify-content: space-between; align-items: center; overflow-wrap: anywhere}
+.cal-event small {display: block}
+.cal-restore {min-height: 44px; padding: 0 6px; border-radius: 7px; color: var(--accent); font-size: 13px}
+.cal-week {display: grid; gap: 8px}
+.cal-week-section {
+ display: grid;
+ grid-template-columns: minmax(116px, 14%) minmax(0, 1fr);
+ align-items: start;
+ min-width: 0;
+ padding: 5px 8px;
+ border: 1px solid var(--line);
+ border-radius: 12px;
+}
+.cal-week-section.is-selected {border-color: var(--accent)}
+.cal-week-date {
+ display: flex;
+ flex-wrap: wrap;
+ flex-direction: column;
+ justify-content: center;
+ align-items: start;
+ min-height: 52px;
+ border-radius: 8px;
+ padding: 7px;
+ text-align: left;
+}
+.cal-week-date.is-today strong, .cal-week-date.is-selected strong {color: var(--accent)}
+.cal-week-entries .cal-lesson:first-child {border-top: 0}
+.cal-no-pairs {padding: 15px 8px; color: var(--muted); font-size: 13px}
+.cal-month-labels {
+ margin-bottom: 4px;
+ color: var(--muted);
+ text-align: center;
+ font-size: 12px;
+ font-weight: 750;
+}
+.cal-month-grid {gap: 3px}
+.cal-day-cell {
+ display: grid;
+ align-content: start;
+ gap: 6px;
+ min-width: 0;
+ min-height: 105px;
+ padding: 7px;
+ border: 1px solid var(--line);
+ border-radius: 8px;
+ text-align: left;
+ color: var(--ink);
+}
+.cal-day-cell.is-outside {background: var(--bg); color: var(--muted)}
+.cal-day-cell.is-today {border-color: var(--accent)}
+.cal-day-cell.is-selected {background: var(--soft); border-color: var(--accent); color: var(--accent)}
+.cal-cell-top {display: flex; justify-content: space-between; align-items: center; gap: 2px}
+.cal-day-count {
+ min-width: 18px;
+ border-radius: 500px;
+ background: var(--soft);
+ color: var(--accent);
+ text-align: center;
+ font-size: 11px;
+ font-weight: 800;
+}
+.cal-day-cell.is-selected .cal-day-count {background: var(--accent); color: white}
+.cal-cell-pairs {display: grid; gap: 3px; min-width: 0}
+.cal-cell-pairs > span {
+ overflow: hidden;
+ text-overflow: ellipsis;
+ white-space: nowrap;
+ color: var(--ink);
+ font-size: 11px;
+}
+.cal-cell-pairs time {font-variant-numeric: tabular-nums; color: var(--accent)}
+.cal-cell-pairs small {font-size: 10px}
+@media (hover: hover) {
+ .cal :is(.cal-edit, .cal-journal, .cal-date-pick, .cal-week-date, .cal-restore, .cal-arrow):hover {background: var(--bg)}
+ .cal :is(.cal-weekday, .cal-day-cell):hover:not(.is-selected) {border-color: var(--accent)}
+}
+@container calendar (max-width: 615px) {
+ .cal-week-section {grid-template-columns: minmax(0, 1fr)}
+ .cal-week-date {flex-direction: row; align-items: center; justify-content: space-between; min-height: 44px}
+ .cal-week-entries .cal-lesson:first-child {border-top: 1px solid var(--line)}
+ .cal-day-cell {min-height: 49px; padding: 4px 2px; align-content: center}
+ .cal-cell-top {flex-direction: column; min-height: 37px; justify-content: start}
+ .cal-cell-pairs {display: none}
+}
+@container calendar (max-width: 435px) {
+ .cal-toolbar {gap: 9px}
+ .cal-modes, .cal-actions {width: 100%}
+ .cal-actions {display: grid; grid-template-columns: .75fr 1.25fr}
+ .cal-period {gap: 5px}
+ .cal-period-name {width: 100%; gap: 8px}
+ .cal-period-name h2 {font-size: 17px}
+ .cal-period-tools {gap: 2px}
+ .cal-date-pick, .cal-parity {font-size: 12px; padding-inline: 5px}
+ .cal-weekday {border-radius: 8px}
+ .cal-journal {grid-template-columns: 40px minmax(0, 1fr) auto; gap: 6px; padding-inline: 3px}
+ .cal-edit {width: 36px}
+ .cal-lesson-end {display: grid; justify-items: end; gap: 3px}
+ .cal-marks {font-size: 11px; padding-inline: 4px}
+ .cal-live {font-size: 10px; padding-inline: 4px}
+ .cal-lesson-end > svg, .cal-marks svg {display: none}
+ .cal-time strong, .cal-lesson-text strong {font-size: 13px}
+ .cal-details {gap: 3px 7px; font-size: 11px}
+}
