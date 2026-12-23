@@ -202,8 +202,9 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
       mr.x = b.r ?? Math.min(b.w, b.h) / 2
       mx.v = my.v = mw.v = mh.v = mr.v = 0
     }
+    const grid = root.classList.contains("slots")
     const options = () =>
-      [...root.querySelectorAll<HTMLElement>('button[data-action],button[data-cal-mode]')].map((el) => {
+      [...root.querySelectorAll<HTMLElement>('button[data-action],button[data-cal-mode],button[data-slot]')].map((el) => {
         const a = root.getBoundingClientRect()
         const b = el.getBoundingClientRect()
         return { el, x: b.left - a.left + b.width / 2, y: b.top - a.top + b.height / 2, w: b.width, h: b.height }
@@ -221,6 +222,7 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
       root.style.touchAction = vertical ? 'pan-x' : 'pan-y'
     }
     const clampGoal = (x: number, y: number, all: ReturnType<typeof options>, near: ReturnType<typeof options>[number], r: number | null): Box => {
+      if (grid) return { x:near.x, y:near.y, w:near.w, h:near.h, r }
       if (vertical) {
         const ys = all.map((o) => o.y)
         return { x: near.x, y: clamp(y, Math.min(...ys), Math.max(...ys)), w: near.w, h: near.h, r }
@@ -233,7 +235,7 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
       let best: ReturnType<typeof options>[number] | null = null
       let d = Infinity
       for (const o of list) {
-        const dd = vertical
+        const dd = grid ? Math.hypot(o.x-x,o.y-y) : vertical
           ? Math.abs(o.y - y) + (col ? 0 : Math.max(0, Math.abs(o.x - x) - o.w / 2) * 4)
           : Math.abs(o.x - x) + Math.abs(o.y - y) * 4
         if (dd < d) {
@@ -487,9 +489,10 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
       if (e.pointerId !== finger) return
       const x = localX(e)
       const y = localY(e)
-      if (!moved && Math.abs(vertical ? y - downY : x - downX) < 4) return
+      if (!moved && (grid ? Math.hypot(x-downX,y-downY) : Math.abs(vertical ? y - downY : x - downX)) < 4) return
       moved = true
-      if (vertical) dragY = y
+      if (grid) { dragX = x; dragY = y }
+      else if (vertical) dragY = y
       else dragX = x
       // Dragged before it was held long enough: the glass appears now.
       if (holdTimer) {
@@ -526,7 +529,7 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
     const onDown = (e: PointerEvent) => {
       byKey = false
       if (e.button !== 0 || finger !== -1 || reduced.matches || !target || !view.visible) return
-      const option = e.target instanceof Element ? e.target.closest('button[data-action],button[data-cal-mode]') : null
+      const option = e.target instanceof Element ? e.target.closest('button[data-action],button[data-cal-mode],button[data-slot]') : null
       if (!option) return
       clearTimeout(holdTimer)
       clearTimeout(graceTimer)

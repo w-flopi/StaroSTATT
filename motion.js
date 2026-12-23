@@ -2,7 +2,7 @@
 (() => {
  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
  const enabled = () => !reduced.matches && !document.documentElement.classList.contains('still')
- const strips = ['.week','.cal-weekstrip','.cal-month-grid','.tabs','.jr-choices','.slots','#choices']
+ const strips = ['.week','.cal-weekstrip','.cal-month-grid','.tabs','.jr-choices','#choices']
  const selected = ':scope > button:is([aria-pressed=true],.selected,.chosen,.is-selected)'
  const box = (el, host) => {
    const r=el.getBoundingClientRect(), h=host.getBoundingClientRect()

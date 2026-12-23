@@ -133,3 +133,8 @@ body :is(.week,.cal-weekstrip).glass-track[data-glass-traveling] button[aria-pre
 
 /* Keep glass behind dialog text, never on a masked overlay above it. */
 body dialog:is(#modal,.gr-dialog,.jr-dialog)::before{content:none}
+#modal .slots.glass-track button[aria-pressed=true]{background:transparent;color:white;border-color:transparent}
+#modal .slots.glass-track [data-glass-highlight]{background-color:#496e99;border-radius:inherit}
+#modal .slots.glass-track[data-glass-traveling] button[aria-pressed=true]{color:var(--ink)}
+#modal .slots.glass-track button::after{display:none}
+#modal .slots.glass-track button:active{transform:none}

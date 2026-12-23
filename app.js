@@ -42,6 +42,7 @@ function welcome(){
 }
 modal.addEventListener('close',()=>{
  if(modal.open)return;
+ releaseSlots();
  if(modal.querySelector('.intro,#credentials')){
   if(!account.user)try{localStorage.setItem(localKey+'.welcome','yes')}catch{}
   modal.replaceChildren()
@@ -246,7 +247,14 @@ function settings(){
  '<div class="pref"><span>Текущая группа</span>'+action('switch',esc(group().name)+icon(data.groups.length>1?'chevrons-up-down':'chevron-right',16))+'</div></section>'+
  '<section class="panel pad settings">'+head('Резервная копия')+'<p>Копия содержит открытые данные группы. Храните её в безопасном месте. Скачайте копию перед очисткой данных или сменой устройства.</p><div class="row">'+action('backup',icon('download',17)+'Скачать копию','btn primary')+action('restore',icon('upload',17)+'Восстановить')+'<input hidden type="file" id="backup-file" accept=".json"></div></section>'
 }
+function releaseSlots(){
+ const grid=modal.querySelector('.slots');
+ if(!grid)return;
+ grid.slotObserver?.disconnect();
+ window.releaseTrack?.(grid);
+}
 function show(title,body,submit,button='Сохранить',extra=''){
+ releaseSlots();
  closeMenu();
  modal.innerHTML='<div class="section-title"><h2 id="modal-heading">'+title+'</h2>'+ib('close','x','Закрыть')+'</div>'+(submit?'<form>'+body+'<span class="error" role="alert"></span><footer>'+extra+action('close','Отмена')+'<button class="btn primary">'+button+'</button></footer></form>':body);
  if(submit)modal.querySelector('form').onsubmit=e=>{
@@ -425,8 +433,32 @@ function editLesson(id,day=current){
  },'Сохранить',delBtn('dellesson',id))
  const form=modal.querySelector('form'),fields=form.elements;
  modal.scrollTop=0;
+ const grid=form.querySelector('.slots');
+ // The canvas and non-WebGL highlight share the exact same rounded apertures.
+ const clipSlots=()=>{
+  const path=[...grid.querySelectorAll('[data-slot]')].map(btn=>{
+   const x=btn.offsetLeft,y=btn.offsetTop,w=btn.offsetWidth,h=btn.offsetHeight;
+   const r=Math.min(parseFloat(getComputedStyle(btn).borderTopLeftRadius),w/2,h/2);
+   const arc='a'+r+' '+r+' 0 0 1 ';
+   return 'M'+(x+r)+' '+y+'h'+(w-2*r)+arc+r+' '+r+'v'+(h-2*r)+arc+(-r)+' '+r+'h'+(2*r-w)+arc+(-r)+' '+(-r)+'v'+(2*r-h)+arc+r+' '+(-r)+'Z';
+  }).join('');
+  grid.style.clipPath='path("'+path+'")';
+ };
+ grid.slotObserver=new ResizeObserver(clipSlots);
+ grid.slotObserver.observe(grid);
+ clipSlots();
  const clashes=()=>{
   const {start,end,day}=fields;
+  const chosen=[...grid.querySelectorAll('[data-slot]')].find(btn=>{
+   return btn.dataset.slot===start.value+'–'+end.value;
+  });
+  grid.querySelectorAll('[data-slot]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn===chosen)));
+  if(chosen)window.updateTrack?.(grid,chosen.dataset.slot);
+  else {
+   grid.querySelector('[data-glass-highlight]')?.remove();
+   window.releaseTrack?.(grid);
+   grid.classList.remove('glass-track');
+  }
   if(!day.value||!start.value||!end.value)return;
   const items=lessons(day.value).filter(v=>v.id!==id);
   const conflict=items.find(v=>v.start<end.value&&v.end>start.value);
@@ -435,7 +467,7 @@ function editLesson(id,day=current){
   label.textContent=conflict?'В это время есть пара «'+conflict.title+'» ('+conflict.start+'–'+conflict.end+'). Можно сохранить обе.':'';
   form.querySelectorAll('[data-slot]').forEach(btn=>{
    const [a,b]=btn.dataset.slot.split('–');
-   btn.setAttribute('aria-pressed',String(a===start.value&&b===end.value));
+
    btn.classList.toggle('busy',items.some(v=>v.start<b&&v.end>a));
   });
  };
