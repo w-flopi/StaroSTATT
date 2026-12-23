@@ -140,6 +140,7 @@ function render(animate=false){
  root.innerHTML='';root.dataset.page=page;
  const pages={home,schedule,tasks,notes,help,settings,journal:window.renderJournal,reports:window.renderReports,group:window.renderGroup};
  pages[page](root,current,lessonId);
+ window.syncDayTrack();
  if(animate&&motion()){
  const tl=gsap.timeline({defaults:{ease:'power3.out',clearProps:'transform,opacity'}});
  if(page==='home'){
@@ -197,6 +198,7 @@ function agenda(){
  const day=shift(monday(current),i);
  return action('day:'+day,n+'<b>'+dt(day).getDate()+'</b><span class="day-dots" aria-hidden="true">'+('<i></i>'.repeat(Math.min(5,lessons(day).length)))+'</span>','weekday'+(day===current?' chosen':'')+(day===date()?' now':''),'aria-label="'+fmt(day)+', '+num(lessons(day).length,'пара','пары','пар')+'" aria-pressed="'+(day===current)+'"')
  }).join('')+'</div>'+lessonRows()+(page==='home'?link('schedule','Всё расписание'):'');
+ window.syncDayTrack();
 }
 function lessonRows(){
  const list=lessons(current),time=new Date().toTimeString().slice(0,5);
@@ -323,13 +325,14 @@ function credentials(mode){
  const title=reset?'Сброс пароля':signup?'Регистрация':'Вход в кабинет';
  show(title,'<form id="credentials">'+(signup?input('Имя и фамилия','name','','text','autocomplete="name" required maxlength="32"')+input('Учебная группа','groupName','','text','required maxlength="45" placeholder="Например, ИВТ-21"'):'')+
  input('Электронная почта','email','','email','required autocomplete="username"')+
- (reset?'':input('Пароль','password','','password','required autocomplete="'+(signup?'new':'current')+'-password" minlength="'+(signup?'8':'6')+'" maxlength="256"')+
+ (reset?'':input(signup?'Пароль · минимум 8 символов':'Пароль','password','','password','required autocomplete="'+(signup?'new':'current')+'-password" minlength="'+(signup?'8':'6')+'" maxlength="256"')+
  (signup?input('Повторите пароль','repeat','','password','required autocomplete="new-password"'):'<div hidden id="recover">'+input('Прежний пароль для расшифровки журнала','old','','password','autocomplete="off"')+'</div>'))+
  '<p class="fine">'+(reset?'На почту придёт ссылка для сброса. Для расшифровки прежнего журнала понадобится старый пароль или резервная копия.':'Пароль шифрует журнал. При обновлении страницы потребуется повторный вход.')+'</p>'+
  '<span class="error" role="alert"></span><button class="btn primary">'+(reset?'Получить ссылку':signup?'Создать аккаунт':'Войти')+'</button>'+
  action(signup||reset?'login':'register',signup||reset?'Вернуться ко входу':'Создать аккаунт','link')+
  (!signup&&!reset?action('reset','Забыли пароль?','link'):'')+'</form>');
  const form=$('#credentials'),error=form.querySelector('.error');
+ if(signup)window.signupMotion(form);
  form.onsubmit=async e=>{
   e.preventDefault();
   const values=Object.fromEntries(new FormData(form));

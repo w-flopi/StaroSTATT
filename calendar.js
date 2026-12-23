@@ -172,6 +172,7 @@
   }else root.replaceChildren(fragment.content);
   const modes=root.querySelector('.cal-modes');
   window.updateTrack?.(modes,mode);
+  window.syncDayTrack();
   if(previousModes)return;
   root.querySelector('.cal-inner').addEventListener('click', event => {
    const trigger = event.target.closest('button[data-action^="day:"]');

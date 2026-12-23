@@ -63,3 +63,62 @@
  document.addEventListener('change',e=>{if(e.target.matches('select,input:is([type=checkbox],[type=radio],[type=date],[type=time])'))flash(e.target)})
  document.addEventListener('keydown',e=>{if(!e.repeat && ['Enter',' '].includes(e.key) && e.target.matches('button,a[href],summary'))flash(e.target)})
 })()
+
+// Keep the same React lens and observed button nodes when the agenda redraws.
+let dayTrack
+window.syncDayTrack = () => {
+ const fresh=document.querySelector('.agenda .week,.cal-weekstrip')
+ if(dayTrack && (!fresh || fresh.classList.contains('week')!==dayTrack.classList.contains('week'))){
+   window.releaseTrack?.(dayTrack)
+   dayTrack=null
+ }
+ if(!fresh || !window.updateTrack)return
+ if(dayTrack && fresh!==dayTrack){
+   const buttons=dayTrack.querySelectorAll('button')
+   fresh.querySelectorAll('button').forEach((source,index)=>{
+     const target=buttons[index], marker=target.querySelector('[data-glass-highlight]')
+     for(const a of [...target.attributes])if(!source.hasAttribute(a.name) && a.name!=='style')target.removeAttribute(a.name)
+     for(const a of source.attributes)target.setAttribute(a.name,a.value)
+     target.replaceChildren(...source.childNodes)
+     if(marker)target.prepend(marker)
+   })
+   fresh.replaceWith(dayTrack)
+ }else dayTrack=fresh
+ window.updateTrack(dayTrack,dayTrack.querySelector('[aria-pressed=true]').dataset.action)
+}
+
+window.signupMotion = form => {
+ const fields=[...form.querySelectorAll('input')]
+ form.classList.add('signup')
+ form.insertAdjacentHTML('afterbegin',`<div class="signup-meter">
+ <svg viewBox="0 0 64 48" width="54" height="41" fill="none" aria-hidden="true">
+ <path fill="#527db1" d="M2 9Q18 5 32 12Q46 5 62 9V44Q46 40 32 47Q18 40 2 44Z"/>
+ <path fill="#e1edff" d="M5 5Q19 2 32 9V42Q19 35 5 39Z"/>
+ <path stroke="#7d9eca" stroke-width="2" stroke-linecap="round" d="M11 14l14 2m-14 5 14 2m-14 5 9 1"/>
+ <path fill="#bed5f3" d="M32 9Q45 2 59 5V39Q45 35 32 42Z"/>
+ <g stroke="#325681" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path class="seal" /></g>
+ <path class="leaf" fill="#fafcff" d="M32 9Q45 2 59 5V39Q45 35 32 42Z"/>
+ </svg><div><small></small><div class="signup-bars" aria-hidden="true">${'<i></i>'.repeat(fields.length)}</div></div></div>`)
+ const meter=form.firstElementChild, bars=[...meter.querySelectorAll('i')],repeat=form.elements.repeat
+ const update=()=>{
+   const match=repeat.value===form.elements.password.value
+   repeat.setCustomValidity(match?'':'Пароли не совпадают')
+   const valid=fields.map(f=>!!f.value.trim() && f.validity.valid && (f.name!=='password'||f.value.length>=8))
+   valid.forEach((v,i)=>bars[i].classList.toggle('filled',v))
+   const count=valid.filter(Boolean).length
+   meter.querySelector('small').textContent=count===fields.length?'Все поля заполнены':'Заполнено '+count+' из '+fields.length
+   meter.querySelector('.seal').setAttribute('d', count===fields.length?'M38 23l5 5 10-13':form.querySelector('input[type=password]:focus')?'M40 20h12v10H40z M42 20v-4a4 4 0 0 1 8 0v4':'M39 15l13-2m-13 9 13-2m-13 9 8-1')
+ }
+ form.addEventListener('focusin',e=>{
+   if(!fields.includes(e.target))return
+   update()
+   if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&!document.documentElement.classList.contains('still')){
+     const leaf=meter.querySelector('.leaf')
+     leaf.getAnimations().forEach(a=>a.cancel())
+     leaf.animate([{transform:'scaleX(1)',opacity:0},{opacity:1,offset:.24},{transform:'scaleX(-1)',opacity:0}],{duration:480,easing:'ease-in-out'})
+   }
+ })
+ form.addEventListener('input',update)
+ form.addEventListener('change',update)
+ update()
+}
