@@ -74,7 +74,7 @@ window.updateTrack = (host, value, vertical=false) => {
     if(from && !host.dataset.optics && motion && !reduced.matches){
       const to=lens.getBoundingClientRect()
       lens.animate([{transform:'translate('+(from.x-to.x)+'px,'+(from.y-to.y)+'px)'},{transform:'none'}],
-        {duration:420,easing:'cubic-bezier(.2,.82,.22,1.05)'})
+        {duration:420,easing:'cubic-bezier(.2,.82,.22,1)'})
     }
   }
   entry.root.render(<Track value={value} vertical={vertical} motion={motion}/>)
@@ -87,7 +87,8 @@ document.addEventListener('pointerdown', event => {
   const el=event.target.closest?.('button:enabled')
   if(!el || el.closest('#dock,.glass-track'))return
   const bounds=el.getBoundingClientRect()
-  const x=event.clientX-bounds.left, y=event.clientY-bounds.top
+  const x=Math.max(0,Math.min(bounds.width,event.clientX-bounds.left))
+  const y=Math.max(0,Math.min(bounds.height,event.clientY-bounds.top))
   const radius=Math.hypot(bounds.width,bounds.height)
   const spot=document.createElement('span')
   spot.className='control-glow'

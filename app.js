@@ -133,6 +133,8 @@ window.onpopstate=route;
 $('.skip').onclick=e=>{e.preventDefault();root.focus()};
 
 function render(animate=false){
+ if(window.gsap)gsap.killTweensOf([root,...root.querySelectorAll('*')]);
+ root.style.removeProperty('opacity');root.style.removeProperty('transform');
  shell();document.title=pageMap[page][0]+' · StaroSTATT';
  window.releaseTrack?.(root.querySelector('.cal-modes'));
  root.innerHTML='';root.dataset.page=page;
@@ -478,7 +480,7 @@ document.addEventListener('click',e=>{
  case 'day':case 'week':{
  const d=a==='day'?id:shift(current,+id);
  if(page==='schedule')go('schedule',d);else{current=d;agenda()}
- if(motion()&&$('.lessons'))gsap.from('.lessons',{x:a==='week'?Math.sign(+id)*12:0,y:4,opacity:.35,duration:.23,clearProps:'opacity,transform'});
+ if(motion()&&$('.lessons'))gsap.from('.lessons',{y:4,overwrite:true,opacity:.35,duration:.23,clearProps:'opacity,transform'});
  break}
  case 'pickdate':show('Перейти к дате',input('Дата','day',current,'date','required min="0001-01-01" max="9999-12-31"'),o=>{if(page==='home'){current=o.day;agenda()}else go('schedule',o.day)},'Перейти');break;
  case 'next':go('journal',id,ref);break;
@@ -501,7 +503,7 @@ document.addEventListener('click',e=>{
  const t=g.tasks.find(v=>v.id===id);t.done=!t.done;
  b.disabled=true;const inside=modal.contains(b);b.closest('.task-row').classList.toggle('done',t.done);save();
  const update=()=>{if(page==='home')pending();if(page==='tasks')tasks();if(inside&&modal.open&&modal.querySelector('#modal-heading').textContent==='Уведомления')modal.close()};
- if(motion())gsap.to(b.closest('.task-row'),{opacity:0,x:12,delay:.13,duration:.17,onComplete:update});else update();
+ if(motion())gsap.to(b.closest('.task-row'),{opacity:0,scale:.985,delay:.13,duration:.17,onComplete:update});else update();
  toast(t.done?'Задача выполнена':'Задача возвращена');
  if(!inside)$('#toast').insertAdjacentHTML('beforeend',action('undoTask:'+id,'Отменить','undo-task'));
  break}

@@ -69,3 +69,14 @@ body .welcome h2{font-size:clamp(19px,1.65vw,27px)}
  @media(prefers-reduced-transparency:reduce){#modal,body dialog,#dock,#rail,body .btn:not(.primary),#top .search,#top .bell{background:#303033}}
 }
 @media(max-width:860px){#rail [data-lens-mount] canvas{display:none}}
+
+/* Contain the lens, not the scrollable page or its focus rings. */
+#dock,.cal-modes.glass-track,#rail nav.glass-track{overflow:clip}
+#rail nav.glass-track{overflow-clip-margin:2px}
+:is(#dock,.glass-track) canvas{max-width:100%!important;max-height:100%;inset:0 auto auto 0}
+:is(#dock,.glass-track) button:focus-visible{outline-offset:-3px}
+#rail nav.glass-track button:active,#dock button:active,.cal-modes.glass-track button:active{transform:none}
+#dock .slider,.glass-track [data-glass-highlight]{pointer-events:none}
+#toast{max-width:calc(100vw - 32px);width:max-content;overflow-wrap:anywhere}
+@media(max-width:600px){#toast{bottom:calc(92px + env(safe-area-inset-bottom))}}
+@media(prefers-reduced-motion:reduce){body button:active,body button:hover svg{transform:none!important}}

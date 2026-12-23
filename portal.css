@@ -215,7 +215,7 @@ body .btn.primary::after{content:"";position:absolute;inset:1px;border-radius:in
  #dock[data-glass-traveling] .navitem.active{color:#485859}
  #dock .slider,#dock [data-glass-highlight]{background-image:linear-gradient(112deg,transparent 34%,#ffffffa1 48%,transparent 62%);background-size:260% 100%;background-position:-40% 0}
  @media(prefers-reduced-motion:no-preference){
- html:not(.still) #dock .slider{transition:transform .48s cubic-bezier(.22,.85,.23,1.08)}
+ html:not(.still) #dock .slider{transition:transform .48s cubic-bezier(.22,.85,.23,1)}
  html:not(.still) #dock:not([data-glass-moving]) [data-glass-highlight]{animation:lensLight .86s ease-out}
  html:not(.still) #dock .navitem{transition:color .22s}
  html:not(.still) #dock .symbol{transition:transform .32s cubic-bezier(.2,.8,.2,1.4)}

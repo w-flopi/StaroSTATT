@@ -323,29 +323,23 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
         const p = clamp(press.x, -0.12, 1.15)
         const pc = clamp(press.x)
         const frost = 1 - pc
-        const padX = 16
-        // Room for the larger of the lens and its target: it may travel between sizes.
-        const tall = Math.max(target.h, mh.x)
-        const padTop = Math.round(tall * 0.3 + 6)
-        const padBottom = Math.round(tall * 1.1 + 8)
+        // Clip the optical footprint to the control, including spring overshoot.
+        const width = root.clientWidth, height = root.clientHeight
+        if (width < 2 || height < 2) return null
         const box = root.getBoundingClientRect()
         // The optics follow the lens's own height, so they scale as it changes size.
         const unit = (mh.x / OPTION_UNITS) * s
         const swell = 1 + TRAVEL_H * p
-        const hx = (mw.x / 2) * (1 + TRAVEL_W * p) * s
-        const hy = (mh.x / 2) * swell * s
+        const hx = Math.min(width / 2, (mw.x / 2) * (1 + TRAVEL_W * p) * s)
+        const hy = Math.min(height / 2, (mh.x / 2) * swell * s)
+        const cx = clamp(mx.x, hx, width - hx)
+        const cy = clamp(my.x, hy, height - hy)
         const bevel = lerp(OPTION_UNITS * 0.42, 62 * OPTICS, pc)
         const pill = target.r === null
         // The highlight's corners, growing with the glass; a pill stays a pill.
         const radius = pill ? 999 : Math.min(mr.x * swell * s, hx, hy)
         return {
-          left: -padX,
-          top: -padTop,
-          width: root.offsetWidth + 2 * padX,
-          height: root.offsetHeight + padTop + padBottom,
-          unit,
-          cx: padX + mx.x,
-          cy: padTop + my.x,
+          left: 0, top: 0, width, height, unit, cx, cy,
           hx,
           hy,
           radius,
@@ -363,8 +357,6 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
           edgeClear: 0,
           refraction: {
             paint: (back, front) => {
-              back.translate(padX, padTop)
-              front.translate(padX, padTop)
               paintOptions(back, front, root, selectedColor, through, () => {
                 view.dirty = true
                 engine.wake()
@@ -379,8 +371,8 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
           },
           cursorLight: true,
           pointerLight: true,
-          screenX: box.left + mx.x,
-          screenY: box.top + my.x,
+          screenX: box.left + cx,
+          screenY: box.top + cy,
         }
       },
       // The flat highlight hides only once the lens has drawn its first frame.
@@ -576,14 +568,16 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
     io.observe(root)
     const ro = new ResizeObserver(() => {
       syncOrientation()
-      if (!active) sync(false)
+      sync(false)
     })
     ro.observe(root)
+    root.querySelectorAll('button').forEach(button => ro.observe(button))
     engine.add(view)
 
     return () => {
       engine.remove(view)
       ctx.clearRect(0, 0, canvas.width, canvas.height)
+      canvas.style.width = canvas.style.height = '0px'
       io.disconnect()
       ro.disconnect()
       mo.disconnect()
