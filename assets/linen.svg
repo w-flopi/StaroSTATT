@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1100" preserveAspectRatio="xMidYMid slice">
+<defs>
+ <linearGradient id="silk" x1=".7" y1="0" x2="1" y2=".68"><stop stop-color="#f6f1e7"/><stop offset=".55" stop-color="#fbe8cd"/><stop offset=".88" stop-color="#efb28c"/><stop offset="1" stop-color="#d47a58"/></linearGradient>
+ <linearGradient id="light" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#fff8e9"/><stop offset="1" stop-color="#eed9c5" stop-opacity="0"/></linearGradient>
+</defs>
+<path fill="#f6f1e7" d="M0 0h1600v1100H0z"/>
+<path fill="url(#silk)" opacity=".72" d="M0 0H1600V370C1040 40 395 875 0 620Z"/>
+<path fill="url(#light)" d="M0 620C395 875 1040 40 1600 370V1060H0Z"/>
+<path fill="url(#silk)" opacity=".53" d="M0 910C610 1050 1050 945 1600 500V1100H0Z"/>
+</svg>

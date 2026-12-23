@@ -9,7 +9,7 @@ const icon=(name,size=20)=>{
  svg.setAttribute('width',size);svg.setAttribute('height',size);svg.setAttribute('stroke-width','1.85');svg.setAttribute('aria-hidden','true');
  return svg.outerHTML;
 };
-const pageMap={home:['Обзор','layout-dashboard'],journal:['Журнал','book-open'],schedule:['Расписание','calendar-days'],group:['Группа','users'],tasks:['Дедлайны','circle-check-big'],reports:['Отчёты','chart-no-axes-column'],notes:['Заметки','sticky-note'],settings:['Настройки','settings'],help:['Помощь','circle-help']};
+const pageMap={home:['Обзор','house'],journal:['Журнал','notebook-tabs'],schedule:['Расписание','calendar-range'],group:['Группа','contact-round'],tasks:['Дедлайны','list-checks'],reports:['Отчёты','chart-pie'],notes:['Заметки','notebook-pen'],settings:['Настройки','sliders-horizontal'],help:['Помощь','circle-help']};
 const names=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
 const fmt=(d,options={day:'numeric',month:'long'})=>dt(d).toLocaleDateString('ru-RU',options);
 const cap=s=>s[0].toUpperCase()+s.slice(1);
@@ -37,7 +37,7 @@ function openLocal(){
  if(!seen||location.hash==='#login')welcome();
 }
 function welcome(){
- show('Добро пожаловать','<div class="intro"><img src="assets/icon.svg" width="70" height="70" alt=""><h2>Добро пожаловать<br>в StaroSTATT</h2><p>Ведите расписание и отмечайте посещаемость без регистрации. Данные останутся только в этом браузере.</p>'+action('close','Продолжить локально','btn primary full')+action('login','Войти в аккаунт','btn full')+action('register','Создать аккаунт','link')+'</div>');
+ show('Добро пожаловать','<div class="intro"><img src="assets/icon.svg?v=clay3" width="70" height="70" alt=""><h2>Добро пожаловать<br>в StaroSTATT</h2><p>Ведите расписание и отмечайте посещаемость без регистрации. Данные останутся только в этом браузере.</p>'+action('close','Продолжить локально','btn primary full')+action('login','Войти в аккаунт','btn full')+action('register','Создать аккаунт','link')+'</div>');
  modal.querySelector('.primary').focus();
 }
 modal.addEventListener('close',()=>{
@@ -77,7 +77,7 @@ window.api={weekType,dayEvents,group,lessons,date,save,uid,go,esc,icon,toast};
 const action=(a,txt,cls='btn',attrs='')=>'<button type="button" class="'+cls+'" data-action="'+esc(a)+'" '+attrs+'>'+txt+'</button>';
 const ib=(a,i,title,cls='ib',size=19)=>action(a,icon(i,size),cls,'title="'+esc(title)+'" aria-label="'+esc(title)+'"');
 const nav=p=>action('go:'+p,icon(pageMap[p][1],21)+'<span>'+pageMap[p][0]+'</span>'+(p==='tasks'&&openTasks().length?'<small>'+openTasks().length+'</small>':''),'navitem'+(page===p?' active':''),'aria-label="'+pageMap[p][0]+'" title="'+pageMap[p][0]+'" '+(page===p?'aria-current="page"':''));
-const logo='<img src="assets/icon.svg" alt="" width="36" height="36">StaroSTATT';
+const logo='<img src="assets/icon.svg?v=clay3" alt="" width="36" height="36">StaroSTATT';
 function shell(){
  const g=group();
  document.documentElement.classList.toggle('contrast',data.contrast);
@@ -87,7 +87,7 @@ function shell(){
  action('switch',icon('graduation-cap',24)+'<span><b>'+esc(g.name)+'</b><small>'+num(g.students.length,'студент','студента','студентов')+'</small></span>'+icon(data.groups.length>1?'chevrons-up-down':'chevron-right',16),'group-choose','aria-label="Моя группа, '+esc(g.name)+'"')+
  '<nav aria-label="Разделы">'+Object.keys(pageMap).slice(0,7).map(nav).join('')+'</nav><div class="rail-end">'+nav('settings')+nav('help')+'<div class="local">'+(account.user?icon('cloud',16)+account.status():icon('hard-drive',16)+(localFailure?'Только в памяти':'На этом устройстве'))+'</div></div>';
  $('#dock').innerHTML=['home','schedule','journal','group'].map(nav).join('')+action('menu',icon('menu',21)+'<span>Ещё</span>','navitem');
- $('#top').innerHTML=ib('menu','menu','Открыть меню','ib mobile')+'<img class="phone-logo" width="30" height="30" src="assets/icon.svg" alt="StaroSTATT"><h1>'+pageMap[page][0]+'</h1>'+(page==='home'?'<span class="top-date">'+cap(fmt(date(),{weekday:'long',day:'numeric',month:'long'}))+'</span>':'')+'<div class="tools">'+action('search',icon('search',18)+'<span>Поиск</span><kbd>'+(/Mac/.test(navigator.platform)?'⌘':'Ctrl')+' K</kbd>','search','aria-label="Поиск"')+
+ $('#top').innerHTML=ib('menu','menu','Открыть меню','ib mobile')+'<img class="phone-logo" width="30" height="30" src="assets/icon.svg?v=clay3" alt="StaroSTATT"><h1>'+pageMap[page][0]+'</h1>'+(page==='home'?'<span class="top-date">'+cap(fmt(date(),{weekday:'long',day:'numeric',month:'long'}))+'</span>':'')+'<div class="tools">'+action('search',icon('search',18)+'<span>Поиск</span><kbd>'+(/Mac/.test(navigator.platform)?'⌘':'Ctrl')+' K</kbd>','search','aria-label="Поиск"')+
  ib('bell','bell','Уведомления','ib bell'+(urgent().length&&data.seen!==signal()?' unread':''),21)+
  action('profile',portrait(data.avatar)+'<span><b>'+esc(data.name)+'</b><small>'+ (account.user?esc(g.name):localFailure?'Только в памяти':'Локально')+'</small></span>'+icon('chevron-down',16),'profile','aria-label="Профиль"')+'</div>';
 }

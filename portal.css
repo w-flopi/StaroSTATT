@@ -83,3 +83,91 @@ body .btn.primary:hover:not(:disabled){background:#005aba;box-shadow:none;transf
  #dock .navitem.active{background:#e8e8ed;color:var(--accent)}
 }
 #modal:has(.intro)>.section-title{z-index:2;width:auto}
+
+/* Taste — Flour and Terracotta. The backdrop is fixed so the panes move over it. */
+:root{
+ --bg:#f6f1e7;--surface:#fffaf4;--ink:#2b241e;--accent:#a3472b;--muted:#66594f;
+ --line:#75432024;--soft:#f7dfcf;
+ --glass:linear-gradient(128deg,#ffffffb8,#fff9f27a 55%,#fffdfa99);
+ --edge:inset 0 1px 1px #fff, inset 1px 0 1px #ffffff94,inset -1px -1px 1px #fff9,0 0 0 1px #92501f12;
+ --shadow:var(--edge),0 6px 24px #75421f0e,0 2px 4px #75421f09;
+ --button:var(--edge),0 2px 5px #66341214;
+ --fire:linear-gradient(170deg,#bd5734,#a3472b 61%,#973a20);
+ --fire-edge:inset 0 1px 1px #ffcfad99,inset 0 -1px 1px #7f291777,0 2px 5px #94391930;
+}
+:root.contrast{--ink:#211b16;--muted:#44362a;--line:#8b796a;--accent:#7b2c14}
+body{background:var(--bg) url(assets/linen.svg) center/cover fixed}
+body :focus-visible{outline:3px solid #88361d;outline-offset:3px}
+#rail,body .panel,body .welcome,#dock,#modal,body .gr-dialog,body .jr-dialog{
+ background:#fffaf2;border-color:transparent;box-shadow:var(--shadow)
+}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+ #rail,body .panel,body .welcome,#dock,#modal,body .gr-dialog,body .jr-dialog{
+  -webkit-backdrop-filter:blur(22px) saturate(135%);backdrop-filter:blur(22px) saturate(135%);
+  background:var(--glass)
+ }
+ #rail{background:linear-gradient(155deg,#fffcf67a,#ffe8d461);box-shadow:inset -1px 0 1px #fffc,3px 0 20px #894c2008}
+ body .welcome{background:linear-gradient(120deg,#fffefaad,#fff6e975 55%,#ffd1ac80)}
+ #modal,body .gr-dialog,body .jr-dialog,#dock{background:linear-gradient(145deg,#fffefbdf,#fff8f0ac 65%,#fff2e5d9);-webkit-backdrop-filter:blur(32px) saturate(165%);backdrop-filter:blur(32px) saturate(165%)}
+}
+#modal,body .gr-dialog,body .jr-dialog{border-radius:29px;box-shadow:var(--edge),0 30px 90px #3c211a35,0 5px 16px #622c1612}
+#modal::backdrop,.gr-dialog::backdrop,.jr-dialog::backdrop{background:#46241528;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+/* Refractive band, adapted from the concentric masks in waldbach/liquid-glass-css */
+:is(#modal,.welcome,.gr-dialog,.jr-dialog,#dock)::before{
+ content:"";display:block;position:absolute;inset:0;border-radius:inherit;padding:3px;pointer-events:none;
+ background:linear-gradient(135deg,#fff,#fff0 24%,#fff9 48%,#fff0 67%,#fff9);
+ -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;
+ mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;
+ -webkit-backdrop-filter:blur(5px) saturate(190%);backdrop-filter:blur(5px) saturate(190%)
+}
+.intro img,.logo img,.phone-logo{border-radius:26%;box-shadow:0 3px 6px #9b371622,0 9px 18px #a3472b17}
+.intro h2{font-weight:650;letter-spacing:-.04em}
+#rail .logo{gap:11px}
+#rail .group-choose,#top .search,#top .bell,body .btn:not(.primary),#modal .intro .btn:not(.primary),#modal [data-action=close].ib,.ib.add{
+ background:var(--glass);color:var(--accent);box-shadow:var(--button);border:1px solid transparent
+}
+#top .search{color:var(--muted);border-radius:99px}
+#rail .group-choose{color:var(--ink);border-radius:17px}
+#rail .navitem{gap:11px;min-height:44px;border-radius:14px;padding-inline:12px}
+#rail .navitem svg,#dock .navitem svg{stroke-width:1.9}
+#rail .navitem.active,#dock .navitem.active{color:#88351c;background:linear-gradient(120deg,#fff6ecce,#ffcfac96);box-shadow:var(--button)}
+#rail .navitem.active svg,#dock .navitem.active svg{stroke-width:2.3;color:#ac4020;fill:#d06a3930}
+#rail .group-choose>svg:first-child,#rail .navitem svg,.tick:hover,.month,.week-nav .ib{color:var(--accent)}
+#top .profile{border-color:var(--line)}
+#top .profile>svg{color:var(--muted)}
+.profile .monogram,.monogram{background:linear-gradient(150deg,#ae7057,#77402b);box-shadow:var(--fire-edge)}
+body .btn,.welcome .btn.primary{border-radius:14px;min-height:43px;letter-spacing:-.012em;font-weight:600}
+#modal .intro .btn{border-radius:16px}
+body .btn.primary,.welcome .btn.primary,.weekday.chosen{color:white;background:var(--fire);box-shadow:var(--fire-edge)}
+body .btn.danger{color:#ad2924}
+body .ib.add{border-radius:50%}
+.weekday:not(.chosen){background:#ffffff4f;border-radius:15px}
+.weekday.chosen{border-radius:15px}
+.sage,.green,.live,.marked{background:#dfeadd;color:#345a37}
+.live:before{background:#407845}
+.blue,.jr-row:nth-child(4n+2) .jr-avatar{background:#f6dfc9;color:#88411d}
+.jr-row:nth-child(4n+4) .jr-avatar{background:#ede2d7;color:#714932}
+.jr-present{--jr-color:#38704d;--jr-tint:#e1efdf;--jr-fg:#265338}
+.bar span{background:#cb8d6a}
+.tick{border-color:#ac9382}
+body input:not([type=checkbox]),body textarea,body select{border:1px solid var(--line);background:#fffdf9cc;box-shadow:inset 0 1px 3px #64331e0a}
+@media(hover:hover){
+ body .btn:not(.primary):hover:not(:disabled),body .ib:hover,#rail .group-choose:hover,#top .search:hover,#top .bell:hover,.navitem:not(.active):hover,.weekday:not(.chosen):hover,.option:hover{background:#fffaf2;color:#843319}
+ body .btn.primary:hover:not(:disabled){background:linear-gradient(#a74829,#903519);color:white;box-shadow:var(--fire-edge)}
+ html:not(.still) .btn:hover:not(:disabled){transform:translateY(-1px)}
+}
+@media(min-width:861px) and (max-width:1020px){#rail .logo,#rail .group-choose,#rail .navitem{gap:0}}
+@media(max-width:860px){#rail{background:#fff9f1f5}}
+@media(max-width:600px){#dock{box-shadow:var(--edge),0 6px 28px #57270826}.welcome-copy{display:flex;flex-wrap:wrap;gap:8px}.welcome-copy>:is(.eyebrow,h2,p){width:100%;margin:0}.welcome-copy>p{margin-bottom:6px}.welcome-copy>.btn{flex:1 1 auto;margin:0}}
+@media(prefers-reduced-motion:reduce){html body .btn:hover:not(:disabled){transform:none}}
+@media(prefers-reduced-transparency:reduce),print{body,body #rail,body .panel,body .welcome,body #modal,body dialog,body #dock{background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none}}
+html.contrast :is(#rail,.panel,.welcome,#modal,dialog,#dock){background:#fffaf4;border:1px solid var(--line)}
+#top .search,#top .bell,#rail .group-choose,.intro .btn,body .welcome .btn{
+ -webkit-backdrop-filter:blur(12px) saturate(160%);backdrop-filter:blur(12px) saturate(160%)
+}
+body .btn.primary{position:relative}
+body .btn.primary::after{content:"";position:absolute;inset:1px;border-radius:inherit;pointer-events:none;background:linear-gradient(112deg,transparent 30%,#fff2 50%,transparent 70%) 100% 0 / 300% 100% no-repeat}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ html:not(.still) .btn.primary:hover::after{background-position:0 0;transition:background-position .62s ease-out}
+}
+@media(prefers-reduced-transparency:reduce){#top .search,#top .bell,#rail .group-choose,body .btn:not(.primary){background:#fffaf4;backdrop-filter:none;-webkit-backdrop-filter:none}}
