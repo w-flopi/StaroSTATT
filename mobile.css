@@ -140,3 +140,22 @@ body dialog:is(#modal,.gr-dialog,.jr-dialog)::before{content:none}
 #modal .slots.glass-track button:active{transform:none}
 #winter{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:10;user-select:none}
 @media print,(prefers-reduced-motion:reduce){#winter{display:none}}
+
+/* A single glint travels from the tile onto the letterforms. */
+#rail button.logo::after,#rail .logo>.control-glow{display:none!important}
+#rail .logo img{display:block;transition:none;transform:none}
+.brand-tile{position:relative;display:block;flex:none;border-radius:26%}
+.brand-tile::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(112deg,transparent 37%,#e0f6ff77 48%,#fff9 51%,transparent 62%) 100% 50% / 300% 100%}
+.brand-name{font:inherit;white-space:nowrap;letter-spacing:inherit}
+@media(prefers-reduced-motion:no-preference){
+ html:not(.still) .logo.lit .brand-tile{animation:brand-lift .64s cubic-bezier(.22,.75,.22,1)}
+ html:not(.still) .logo.lit .brand-tile::before{animation:brand-glint .43s ease-out both}
+ html:not(.still) .logo.lit .brand-name{
+  background:linear-gradient(110deg,var(--ink) 35%,#749dcc 44%,#c2e8ff 50%,#6994c8 56%,var(--ink) 65%) 100% 50% / 300% 100%;
+  -webkit-background-clip:text;background-clip:text;color:transparent;animation:brand-glint .72s .17s ease-out both
+ }
+}
+@keyframes brand-glint{from{background-position:100% 50%}to{background-position:0% 50%}}
+@keyframes brand-lift{0%,100%{transform:none}18%{transform:scale(.94)}52%{transform:translateY(-1px) scale(1.055) rotate(-5deg);filter:drop-shadow(0 1px 5px #83bcff80)}}
+@media(forced-colors:active){#rail .brand-name{color:ButtonText;background:none}}
+@media(min-width:861px) and (max-width:1020px){html:not(.still) #rail .logo.lit .brand-tile{animation:none}}

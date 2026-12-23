@@ -122,3 +122,26 @@ window.signupMotion = form => {
  form.addEventListener('change',update)
  update()
 }
+
+;(() => {
+ const rail=document.getElementById('rail')
+ function shine(){
+   const logo=rail.querySelector('.logo')
+   if(!logo || reduced() || !logo.offsetWidth)return
+   logo.classList.remove('lit')
+   void logo.offsetWidth
+   logo.classList.add('lit')
+ }
+ const reduced=()=>document.documentElement.classList.contains('still')||matchMedia('(prefers-reduced-motion: reduce)').matches
+ rail.addEventListener('pointerover',e=>{
+   const logo=e.target.closest('.logo')
+   if(logo && e.pointerType==='mouse' && !logo.contains(e.relatedTarget))shine()
+ })
+ rail.addEventListener('pointerdown',e=>{if(e.target.closest('.logo'))shine()})
+ rail.addEventListener('focusin',e=>{if(e.target.matches('.logo:focus-visible'))shine()})
+ rail.addEventListener('keydown',e=>{if(e.target.matches('.logo')&&!e.repeat&&['Enter',' '].includes(e.key))shine()})
+ rail.addEventListener('animationend',e=>{if(e.animationName==='brand-glint'&&e.target.matches('.brand-name'))e.target.closest('.logo').classList.remove('lit')})
+ document.addEventListener('click',e=>{if(e.target.closest('[data-action=menu]'))requestAnimationFrame(shine)})
+ window.addEventListener('load',()=>{if(innerWidth>860&&!document.querySelector('dialog[open]'))shine()})
+ document.addEventListener('close',e=>{if(e.target.id==='modal' && innerWidth>860 && !rail.dataset.revealed){rail.dataset.revealed='yes';shine()}},true)
+})()

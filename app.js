@@ -78,7 +78,7 @@ window.api={weekType,dayEvents,group,lessons,date,save,uid,go,esc,icon,toast};
 const action=(a,txt,cls='btn',attrs='')=>'<button type="button" class="'+cls+'" data-action="'+esc(a)+'" '+attrs+'>'+txt+'</button>';
 const ib=(a,i,title,cls='ib',size=19)=>action(a,icon(i,size),cls,'title="'+esc(title)+'" aria-label="'+esc(title)+'"');
 const nav=p=>action('go:'+p,icon(pageMap[p][1],21)+'<span>'+pageMap[p][0]+'</span>'+(p==='tasks'&&openTasks().length?'<small>'+openTasks().length+'</small>':''),'navitem'+(page===p?' active':''),'aria-label="'+pageMap[p][0]+'" title="'+pageMap[p][0]+'" '+(page===p?'aria-current="page"':''));
-const logo='<img src="assets/icon.svg?v=graphite6" alt="" width="36" height="36">StaroSTATT';
+const logo='<b class="brand-tile"><img src="assets/icon.svg?v=graphite6" alt="" width="36" height="36"></b><em class="brand-name">StaroSTATT</em>';
 function shell(){
  const g=group();
  document.documentElement.classList.toggle('contrast',data.contrast);
