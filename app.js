@@ -22,7 +22,32 @@ const num=(n,a,b,c)=>n+' '+(n%100>=11&&n%100<=14?c:n%10===1?a:n%10>1&&n%10<5?b:c
 const taskCount=n=>num(n,'дедлайн','дедлайна','дедлайнов');
 const pretty=d=>d===date()?'Сегодня':d===shift(date(),1)?'Завтра':d===shift(date(),-1)?'Вчера':fmt(d);
 function empty(name){return {id:uid(),name,students:[],lessons:[],history:{},marks:{},tasks:[],notes:[],exceptions:[],flip:false}}
-let data=null;
+let data=null,localFailure=false,unreadable=false;
+const localKey='starostatt.private.local.v1';
+function openLocal(){
+ const g=empty('Моя группа');
+ data={groups:[g],active:g.id,name:'Гость',motion:true,contrast:false,seen:''};
+ try{
+  const raw=localStorage.getItem(localKey);
+  if(raw){const stored=JSON.parse(raw);if(!validate(stored))throw Error();data=stored}
+ }catch{localFailure=unreadable=true}
+ if(location.hash==='#login')render();else route();
+ let seen=false;
+ try{seen=localStorage.getItem(localKey+'.welcome')==='yes'}catch{}
+ if(!seen||location.hash==='#login')welcome();
+}
+function welcome(){
+ show('Добро пожаловать','<div class="intro"><img src="assets/icon.svg" width="70" height="70" alt=""><h2>Добро пожаловать<br>в StaroSTATT</h2><p>Ведите расписание и отмечайте посещаемость без регистрации. Данные останутся только в этом браузере.</p>'+action('close','Продолжить локально','btn primary full')+action('login','Войти в аккаунт','btn full')+action('register','Создать аккаунт','link')+'</div>');
+ modal.querySelector('.primary').focus();
+}
+modal.addEventListener('close',()=>{
+ if(modal.open)return;
+ if(modal.querySelector('.intro,#credentials')){
+  if(!account.user)try{localStorage.setItem(localKey+'.welcome','yes')}catch{}
+  modal.replaceChildren()
+ }
+});
+
 const group=()=>data.groups.find(g=>g.id===data.active);
 const weekType=d=>group().flip?(parity(d)==='odd'?'even':'odd'):parity(d);
 const lessons=d=>{
@@ -39,26 +64,32 @@ const openTasks=()=>group().tasks.filter(t=>!t.done).sort((a,b)=>a.due.localeCom
 const urgent=()=>openTasks().filter(t=>t.due<=shift(date(),1));
 function toast(message){$('#toast').textContent=message;$('#toast').classList.add('visible');clearTimeout(timer);timer=setTimeout(()=>$('#toast').classList.remove('visible'),4600)}
 function save(){
- if(data&&account.user){account.save(data);shell()}
+ if(!data)return;
+ if(account.user)account.save(data);
+ else try{
+  if(unreadable)throw Error();
+  localStorage.setItem(localKey,JSON.stringify(data));localFailure=false
+ }catch{localFailure=true;toast('Данные только в памяти. Скачайте копию в настройках.')}
+ shell()
 }
 const dayEvents=d=>Object.entries(group().changes||{}).filter(([k])=>k.startsWith(d+"|")).map(([,v])=>v);
 window.api={weekType,dayEvents,group,lessons,date,save,uid,go,esc,icon,toast};
 const action=(a,txt,cls='btn',attrs='')=>'<button type="button" class="'+cls+'" data-action="'+esc(a)+'" '+attrs+'>'+txt+'</button>';
 const ib=(a,i,title,cls='ib',size=19)=>action(a,icon(i,size),cls,'title="'+esc(title)+'" aria-label="'+esc(title)+'"');
 const nav=p=>action('go:'+p,icon(pageMap[p][1],21)+'<span>'+pageMap[p][0]+'</span>'+(p==='tasks'&&openTasks().length?'<small>'+openTasks().length+'</small>':''),'navitem'+(page===p?' active':''),'aria-label="'+pageMap[p][0]+'" title="'+pageMap[p][0]+'" '+(page===p?'aria-current="page"':''));
-const logo='<img src="assets/logo.svg" alt="" width="36" height="36">StaroSTATT';
+const logo='<img src="assets/icon.svg" alt="" width="36" height="36">StaroSTATT';
 function shell(){
  const g=group();
  document.documentElement.classList.toggle('contrast',data.contrast);
  document.documentElement.classList.toggle('still',!data.motion);
  const rail=$('#rail');
  rail.innerHTML='<div class="rail-top">'+action('go:home',logo,'logo')+ib('closemenu','x','Закрыть меню','ib mobile')+'</div>'+
- action('switch',icon('graduation-cap',24)+'<span><b>'+esc(g.name)+'</b><small>'+num(g.students.length,'студент','студента','студентов')+'</small></span>'+icon('chevrons-up-down',16),'group-choose','aria-label="Моя группа, '+esc(g.name)+'"')+
- '<nav aria-label="Разделы">'+Object.keys(pageMap).slice(0,7).map(nav).join('')+'</nav><div class="rail-end">'+nav('settings')+nav('help')+'<div class="local">'+icon('cloud',16)+account.status()+'</div></div>';
- $('#dock').innerHTML=['home','journal','schedule','tasks'].map(nav).join('')+action('menu',icon('menu',21)+'<span>Ещё</span>','navitem');
- $('#top').innerHTML=ib('menu','menu','Открыть меню','ib mobile')+'<img class="phone-logo" width="30" height="30" src="assets/logo.svg" alt="StaroSTATT"><h1>'+pageMap[page][0]+'</h1>'+(page==='home'?'<span class="top-date">'+cap(fmt(date(),{weekday:'long',day:'numeric',month:'long'}))+'</span>':'')+'<div class="tools">'+action('search',icon('search',18)+'<span>Поиск</span><kbd>'+(/Mac/.test(navigator.platform)?'⌘':'Ctrl')+' K</kbd>','search','aria-label="Поиск"')+
+ action('switch',icon('graduation-cap',24)+'<span><b>'+esc(g.name)+'</b><small>'+num(g.students.length,'студент','студента','студентов')+'</small></span>'+icon(data.groups.length>1?'chevrons-up-down':'chevron-right',16),'group-choose','aria-label="Моя группа, '+esc(g.name)+'"')+
+ '<nav aria-label="Разделы">'+Object.keys(pageMap).slice(0,7).map(nav).join('')+'</nav><div class="rail-end">'+nav('settings')+nav('help')+'<div class="local">'+(account.user?icon('cloud',16)+account.status():icon('hard-drive',16)+(localFailure?'Только в памяти':'На этом устройстве'))+'</div></div>';
+ $('#dock').innerHTML=['home','schedule','journal','group'].map(nav).join('')+action('menu',icon('menu',21)+'<span>Ещё</span>','navitem');
+ $('#top').innerHTML=ib('menu','menu','Открыть меню','ib mobile')+'<img class="phone-logo" width="30" height="30" src="assets/icon.svg" alt="StaroSTATT"><h1>'+pageMap[page][0]+'</h1>'+(page==='home'?'<span class="top-date">'+cap(fmt(date(),{weekday:'long',day:'numeric',month:'long'}))+'</span>':'')+'<div class="tools">'+action('search',icon('search',18)+'<span>Поиск</span><kbd>'+(/Mac/.test(navigator.platform)?'⌘':'Ctrl')+' K</kbd>','search','aria-label="Поиск"')+
  ib('bell','bell','Уведомления','ib bell'+(urgent().length&&data.seen!==signal()?' unread':''),21)+
- action('profile',portrait(data.avatar)+'<span><b>'+esc(data.name)+'</b><small>'+ esc(g.name)+'</small></span>'+icon('chevron-down',16),'profile','aria-label="Профиль"')+'</div>';
+ action('profile',portrait(data.avatar)+'<span><b>'+esc(data.name)+'</b><small>'+ (account.user?esc(g.name):localFailure?'Только в памяти':'Локально')+'</small></span>'+icon('chevron-down',16),'profile','aria-label="Профиль"')+'</div>';
 }
 const signal=()=>group().id+date()+urgent().map(t=>t.id).join();
 const motion=()=>data.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&window.gsap;
@@ -72,7 +103,7 @@ function go(p,d=date(),id){
  if(location.hash!==target)history.pushState(null,'',target);
  render(!stay);if(!stay){window.scrollTo(0,0);root.focus({preventScroll:true})}
 }
-function route(){if(!data)return;
+function route(){if(!data||$('#credentials')?.inert)return;
  const [p,d,id]=location.hash.slice(1).split('/');
  page=Object.hasOwn(pageMap,p)?p:'home';current=/^\d{4}-\d\d-\d\d$/.test(d)&&iso(dt(d))===d?d:date();lessonId=id;
  modal.close();closeMenu();render(true)
@@ -109,7 +140,7 @@ function nextClass(){
 }
 function banner(){
  const next=nextClass(),g=group();
- if(!g.students.length)return '<div class="eyebrow">'+icon('users',18)+esc(g.name)+'</div><h2>Список группы пуст</h2><p>Введите имена студентов или загрузите список из Excel.</p>'+action('go:group','Добавить студентов','btn primary')+' '+action('go:schedule','Расписание','btn');
+ if(!g.students.length&&!next)return '<div class="eyebrow">'+icon('users',18)+esc(g.name)+'</div><h2>Настройте группу</h2><p>Введите имена студентов или загрузите список из Excel.</p>'+action('go:group','Добавить студентов','btn primary')+' '+action('newlesson','Добавить пару','btn');
  if(!next)return '<div class="eyebrow">'+icon('calendar-days',17)+esc(g.name)+'</div><h2>В расписании пока пусто</h2><p>Добавьте занятие, чтобы открыть журнал.</p>'+action('newlesson','Добавить пару'+icon('plus',18),'btn primary');
  const {l,day,live}=next;
  const when=live?'Идёт сейчас':day===date()?'Сегодня':day===shift(date(),1)?'Завтра':fmt(day,{weekday:'short',day:'numeric',month:'long'});
@@ -177,15 +208,15 @@ function help(){
  ['Как задать расписание?','Выберите день в расписании и нажмите «Добавить пару». Можно создать разовую пару или повторять её еженедельно, по чётным либо нечётным неделям. Нажмите на тип недели под списком, если в вашем вузе другая чётность.'],
  ['Как отмечать посещаемость?','Откройте нужную пару. Поставьте отметки студентам по одному или всем сразу и исправьте исключения. Изменения сохраняются автоматически. В отчёты попадут только выставленные отметки.'],
  ['Как передать отчёт куратору?','В отчётах выберите период и предмет. Скачайте таблицу Excel или CSV или выберите сохранение в PDF в окне печати.'],
- ['Где хранятся данные?','В аккаунте изменения отправляются в облако. Проверяйте статус сохранения перед выходом. В настройках можно скачать файл со всеми данными. Храните его в безопасном месте. '],
+ ['Где хранятся данные?','Без входа журнал доступен всем, кто пользуется этим профилем браузера. Очистка данных сайта удалит его. В аккаунте изменения отправляются в облако. Проверяйте статус сохранения перед выходом. В настройках можно скачать файл со всеми данными. Храните его в безопасном месте. '],
  ['Как быстро найти нужное?','Нажмите на лупу или сочетание Ctrl + K (на Mac — ⌘ K). Поиск работает по разделам, студентам, заметкам, дедлайнам и расписанию.']
  ].map(([q,a])=>'<details><summary>'+q+'</summary><p>'+a+'</p></details>').join('')+'<p class="fine">StaroSTATT</p></section>'
 }
 function settings(){
  root.innerHTML='<section class="panel pad settings">'+head('Профиль и интерфейс')+
- '<div class="pref"><span>'+esc(account.user.email)+'</span>'+action('profile','Мой профиль','btn primary')+'</div><div class="pref"><span>Имя старосты</span>'+action('rename',esc(data.name)+icon('pencil',16))+'</div>'+
+ '<div class="pref"><span>'+esc(account.user?.email||'Локальный журнал')+'</span>'+action('profile','Мой профиль','btn primary')+'</div><div class="pref"><span>Имя старосты</span>'+action('rename',esc(data.name)+icon('pencil',16))+'</div>'+
  [['motion','Анимации интерфейса'],['contrast','Увеличенный контраст']].map(([key,title])=>'<label class="pref">'+title+'<input type="checkbox" data-pref="'+key+'" '+(data[key]?'checked':'')+'></label>').join('')+
- '<div class="pref"><span>Текущая группа</span>'+action('switch',esc(group().name)+icon('chevrons-up-down',16))+'</div></section>'+
+ '<div class="pref"><span>Текущая группа</span>'+action('switch',esc(group().name)+icon(data.groups.length>1?'chevrons-up-down':'chevron-right',16))+'</div></section>'+
  '<section class="panel pad settings">'+head('Резервная копия')+'<p>Копия содержит открытые данные группы. Храните её в безопасном месте. Скачайте копию перед очисткой данных или сменой устройства.</p><div class="row">'+action('backup',icon('download',17)+'Скачать копию','btn primary')+action('restore',icon('upload',17)+'Восстановить')+'<input hidden type="file" id="backup-file" accept=".json"></div></section>'
 }
 function show(title,body,submit,button='Сохранить',extra=''){
@@ -230,6 +261,9 @@ function portrait(v){
 }
 function profile(){
  const user=account.user;
+ if(!user){
+  show('Локальный профиль','<div class="person">'+portrait(data.avatar)+'<b>'+esc(data.name)+'</b></div><div class="row">'+action('avatar','Изменить аватар')+action('rename','Изменить имя')+'</div><p>'+(localFailure?'Не удалось сохранить данные. Скачайте копию перед выходом.':'Журнал хранится в этом браузере. При входе откроется отдельный журнал аккаунта. Локальные данные не отправятся в облако.')+'</p>'+action('backup','Скачать копию','btn full')+action('login','Войти в аккаунт','btn primary full')+action('register','Создать аккаунт','btn full'));return
+ }
  show('Мой профиль','<div class="person">'+portrait(data.avatar)+'<div><b>'+esc(data.name)+'</b><br>'+esc(user.email)+'<br>'+esc(group().name)+'</div></div><div class="row">'+action('avatar','Изменить аватар')+action('rename','Изменить имя')+'</div><p>'+account.status()+'</p>'+
  (user.error?action('sync','Повторить сохранение','btn full'):'')+action('backup','Скачать резервную копию','btn full')+action('logout','Выйти из аккаунта','btn full'));
 }
@@ -262,32 +296,29 @@ function editAvatar(){
 function credentials(mode){
  const signup=mode==='register',reset=mode==='reset';
  const title=reset?'Сброс пароля':signup?'Регистрация':'Вход в кабинет';
- document.title=title+' · StaroSTATT';
- const first=!$('#entry').children.length;
- $('#entry').innerHTML='<div class="campus"><div class="identity"><span class="seal"><i></i><i></i><i></i><img src="assets/logo.svg" alt=""></span>StaroSTATT</div><h2>Личный кабинет<br>старосты</h2></div><div class="access"><form id="credentials"><h1>'+title+'</h1>'+(signup?input('Имя и фамилия','name','','text','autocomplete="name" required maxlength="32"')+input('Учебная группа','groupName','','text','required maxlength="45" placeholder="Например, ИВТ-21"'):'')+
+ show(title,'<form id="credentials">'+(signup?input('Имя и фамилия','name','','text','autocomplete="name" required maxlength="32"')+input('Учебная группа','groupName','','text','required maxlength="45" placeholder="Например, ИВТ-21"'):'')+
  input('Электронная почта','email','','email','required autocomplete="username"')+
  (reset?'':input('Пароль','password','','password','required autocomplete="'+(signup?'new':'current')+'-password" minlength="'+(signup?'8':'6')+'" maxlength="256"')+
  (signup?input('Повторите пароль','repeat','','password','required autocomplete="new-password"'):'<div hidden id="recover">'+input('Прежний пароль для расшифровки журнала','old','','password','autocomplete="off"')+'</div>'))+
  '<p class="fine">'+(reset?'На почту придёт ссылка для сброса. Для расшифровки прежнего журнала понадобится старый пароль или резервная копия.':'Пароль шифрует журнал. При обновлении страницы потребуется повторный вход.')+'</p>'+
  '<span class="error" role="alert"></span><button class="btn primary">'+(reset?'Получить ссылку':signup?'Создать аккаунт':'Войти')+'</button>'+
  action(signup||reset?'login':'register',signup||reset?'Вернуться ко входу':'Создать аккаунт','link')+
- (!signup&&!reset?action('reset','Забыли пароль?','link'):'')+'</form></div>';
- if(!first)$('#entry .campus').getAnimations?.({subtree:true}).forEach(a=>a.finish());
+ (!signup&&!reset?action('reset','Забыли пароль?','link'):'')+'</form>');
  const form=$('#credentials'),error=form.querySelector('.error');
  form.onsubmit=async e=>{
   e.preventDefault();
   const values=Object.fromEntries(new FormData(form));
   if(signup&&(!values.groupName.trim()||!values.name.trim()||values.password!==values.repeat)){error.textContent='Укажите имя, группу и проверьте совпадение паролей.';return}
-  error.textContent='';form.inert=true;
+  error.textContent='';form.inert=true;modal.querySelector('[data-action=close]').disabled=true;
   const btn=form.querySelector('.primary'),label=btn.textContent;btn.textContent='Подключение…';
   try{
    const workspace=await account.login({...values,name:values.name?.trim(),mode,empty,validate,notify:toast});
    if(reset){credentials("login");toast('Если адрес зарегистрирован, проверьте почту.');return}
-   data=workspace;form.reset();$('#entry').replaceChildren();document.body.classList.remove('locked');go('home');
+   data=workspace;form.reset();modal.close();modal.replaceChildren();filter='open';go('home');
   }catch(err){
    error.textContent=account.message(err);
    if(err.code==='unlock'&&$('#recover'))$('#recover').hidden=false;
-  }finally{form.inert=false;btn.textContent=label}
+  }finally{form.inert=false;if(form.isConnected)modal.querySelector('[data-action=close]').disabled=false;btn.textContent=label}
  }
 }
 modal.addEventListener('cancel',e=>{if($('#credentials')?.inert)e.preventDefault()});
@@ -297,7 +328,7 @@ async function signOut(accept=false){
   show('Есть несохранённые данные','<p>Перед выходом скачайте копию. При выходе изменения вне облака будут потеряны.</p>'+action('backup','Скачать копию','btn full')+action('discard','Выйти без сохранения','btn danger full'));return;
  }
  try{
-  await account.logout();data=null;document.body.classList.add('locked');modal.close();modal.replaceChildren();root.replaceChildren();location.replace(location.href.split('#')[0]+'#login');location.reload();
+  await account.logout();data=null;modal.close();modal.replaceChildren();root.replaceChildren();location.replace(location.href.split('#')[0]+'#login');location.reload();
  }catch(e){toast(account.message(e))}
 }
 function reschedule(id){
@@ -473,5 +504,5 @@ setInterval(()=>{
  }
  lastTime=time;
 },15000);
-credentials('login');
+openLocal();
 })();

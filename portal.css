@@ -1,23 +1,3 @@
-:root{--ink:#172944;--accent:#124f9e;--soft:#e7f0fc;--bg:#f2f5f9;--line:#dce3ed;--muted:#556680;--inner:clamp(16px,1.55vw,26px);--gap:20px;--pad:clamp(18px,2.4vw,40px)}
-:root.contrast{--accent:#002d68;--ink:#071933;--line:#788ca9;--muted:#293f5e}
-.locked>:is(.skip,#rail,main,#dock,#veil),#entry:empty{display:none!important}
-#entry{display:grid;grid-template-columns:50% 50%;background:white;min-height:100vh;min-height:100svh}
-.campus{color:white;background:#113f80 url(assets/facade.svg) center bottom 4%/100% auto no-repeat;padding:clamp(34px,5vw,110px)}
-.identity{display:flex;align-items:center;gap:12px;font-size:25px;font-weight:800;letter-spacing:-.04em}
-.identity img{width:50px;height:50px;filter:brightness(0) invert(1)}
-.campus h2{color:white;font-size:clamp(34px,min(4.1vw,7vh),74px);font-weight:600;letter-spacing:-.04em;line-height:1.13;margin:9vh 0 0}
-.access{display:grid;place-items:center;padding:40px 24px;min-width:0}
-#credentials{display:grid;width:min(100%,386px);gap:18px;min-width:0}
-#credentials h1{font-size:30px;line-height:1.25;margin:0 0 12px;letter-spacing:-.035em}
-#credentials label{display:grid;gap:7px;font-size:14px;font-weight:650}
-#credentials input:not([type=checkbox]){min-height:48px;font-size:16px;border:1px solid #bac8d9;border-radius:6px}
-#credentials input:focus{outline:2px solid #2164af;outline-offset:1px}
-#credentials .fine{font:400 14px/1.5 Arial,sans-serif;color:var(--muted);margin:0}
-#credentials .primary{min-height:49px;font-size:16px}
-#credentials .link{justify-self:center;color:var(--accent);font-size:15px}
-#credentials .error:empty{display:none}
-#credentials .error{color:#ab2232}
-#credentials[inert]{opacity:.75}
 .person{display:flex;align-items:center;gap:16px;overflow-wrap:anywhere;margin:18px 0}
 .monogram,.profile .monogram{background:#e2edfb;color:#124888;display:grid;place-items:center;border-radius:50%;overflow:hidden;width:40px;height:40px;font-weight:750;flex:none}
 .monogram img{width:100%;height:100%;object-fit:cover}
@@ -27,46 +7,12 @@
 #choices{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
 #choices button{padding:2px;border-radius:50%}
 #choices [aria-pressed=true]{outline:2px solid var(--accent)}
-#rail .logo{color:#123d79}
-#rail .navitem.active{box-shadow:inset 3px 0 var(--accent)}
-body :is(.panel,.group-choose,.weekday,.search,.navitem,.ib,.btn,#modal,input:not([type=checkbox]),textarea,select){border-radius:7px}
-body .welcome{background:#113f80;min-height:0;border-radius:8px}
-body .welcome:before{display:none}
-body .welcome-copy{width:100%;padding:clamp(20px,2vw,34px)}
-.welcome h2{font-size:clamp(24px,2vw,34px);letter-spacing:-.025em}
-.welcome :is(p,p svg,.eyebrow){color:#e2efff}
-.welcome .btn.primary,.welcome .btn.primary:hover{background:white;color:#113f80;border-radius:6px}
-.welcome .btn{margin-top:5px;color:#113f80;background:#e2efff}
-.btn.primary:hover:not(:disabled){background:#093974;transform:none;box-shadow:none}
-@media(min-aspect-ratio: 8/5){.campus{background-size:auto 50vh}}
-@media(max-width:760px){
-#entry{display:flex;flex-direction:column}
-.campus{padding:19px 22px;background-size:165px auto;background-position:right -39px bottom -14px}
-.campus h2{display:none}.identity{font-size:21px}.identity img{width:38px;height:38px}
-.access{padding:36px 22px}#credentials h1{font-size:26px}
-}
-/* Adapted from waldbach/liquid-glass-css (MIT, see assets/LIQUID-GLASS-LICENSE.txt).
-   Three masked layers for the seal, a lighter surface on scrolling controls. */
-.seal{display:grid;place-items:center;position:relative;width:76px;height:76px;border-radius:50%;background:linear-gradient(145deg,#fff3,#ffffff08);box-shadow:inset 1px 1px 2px #fffa,inset -1px -1px 2px #fff6,0 6px 16px #04245230}
-.seal i{position:absolute;inset:1px;border-radius:50%;background:#ffffff12;mask-image:radial-gradient(circle,transparent 70%,black 71%);-webkit-backdrop-filter:blur(4px) saturate(180%);backdrop-filter:blur(4px) saturate(180%)}
-.seal i:nth-child(2){inset:3px;backdrop-filter:blur(9px) saturate(220%)}
-.seal i:nth-child(3){inset:5px;backdrop-filter:blur(2px) saturate(150%)}
-.identity{gap:16px}
-.campus{background-image:url(assets/facade.svg),radial-gradient(ellipse at 9% 9%,#2466b5,transparent 60%);background-size:100% auto,cover}
-@media(min-aspect-ratio:8/5){.campus{background-size:auto 50vh,cover}}
-@media(max-width:760px){.campus{background-size:165px auto,cover;background-position:right -39px bottom -14px,center}.seal{width:52px;height:52px}.identity img{width:33px;height:33px}}
-@supports ((backdrop-filter:blur(8px)) or (-webkit-backdrop-filter:blur(8px))){
- html:not(.contrast) :is(#dock,#modal,.search,.bell,.group-choose){background-color:rgba(255,255,255,.86);-webkit-backdrop-filter:blur(18px) saturate(150%);backdrop-filter:blur(18px) saturate(150%);box-shadow:inset 0 1px 1px #fff,0 4px 16px #10325a0b}
- html:not(.contrast) #modal{background-color:#f8fbfffa;border-radius:18px}
- html:not(.contrast) .welcome .btn{background:#ffffff26;box-shadow:inset 0 1px 1px #fffa,inset 0 -1px 1px #fff6;color:white;border:1px solid #fff5}
- html:not(.contrast) .welcome .btn:hover{background:#ffffff40}
-}
 @keyframes enterPortal{from{transform:translateY(9px);opacity:0}to{transform:none;opacity:1}}
 @keyframes revealSeal{from{transform:scale(.88) rotate(-6deg);opacity:0}to{transform:none;opacity:1}}
 @media(prefers-reduced-motion:no-preference){
- .seal,#preview .monogram{animation:revealSeal .42s cubic-bezier(.2,.8,.25,1)}
- #credentials,.campus h2{animation:enterPortal .36s cubic-bezier(.2,.8,.25,1) both}
- .campus h2{animation-delay:80ms}
+ #preview .monogram{animation:revealSeal .42s cubic-bezier(.2,.8,.25,1)}
+ #credentials,.intro{animation:enterPortal .36s cubic-bezier(.2,.8,.25,1) both}
+ 
  button:is(.navitem,.ib,.btn,.group-choose),#choices button{transition:background-color .18s,color .18s,box-shadow .22s,transform .2s cubic-bezier(.2,.85,.25,1)}
  body button:is(.navitem,.ib,.btn,.group-choose):active,#choices button:active{transform:scale(.97)}
  .navitem svg{transition:transform .22s}
@@ -77,4 +23,63 @@ body .welcome-copy{width:100%;padding:clamp(20px,2vw,34px)}
 .profile small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .settings .pref span,.person>div{min-width:0;overflow-wrap:anywhere}
 #credentials [hidden]{display:none!important}
-@media(max-height:600px) and (min-width:761px){.campus h2{margin-top:24px}.campus{background-size:auto 38vh,cover}}
+:root{--accent:#0067d6;--ink:#1d1d1f;--muted:#62636a;--line:#e5e5ea;--bg:#f5f5f7;--soft:#e7f2ff;--gap:18px;--inner:clamp(17px,1.65vw,27px);--shadow:0 2px 6px #00000005,0 6px 24px #15162a04}
+:root.contrast{--ink:#111;--accent:#004592;--muted:#36363c;--line:#939397}
+body{font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;font-weight:400;letter-spacing:-.012em}
+#rail{background:#ededf1;border-color:#dfdfe4}
+#rail .logo{color:var(--ink);font-weight:700;letter-spacing:-.045em}
+#rail .navitem{min-height:42px;font-weight:500;color:var(--ink);border-radius:11px}
+#rail .navitem svg{color:var(--accent)}
+#rail .navitem.active{background:#dcdde3;font-weight:600}
+#rail .group-choose{background:#ffffffb8;border:0;margin-bottom:20px;border-radius:15px}
+#top h1,.section-title h2{font-weight:650;letter-spacing:-.035em}
+#top .search,#top .bell{border:none;box-shadow:none;background:#e9e9ee;color:#4b4b50;border-radius:14px}
+#top .bell{border-radius:50%}
+.profile .monogram,.monogram{background:linear-gradient(#9197a3,#646979);color:white}
+.panel,.welcome{border:1px solid #00000007;border-radius:21px;box-shadow:var(--shadow)}
+body .welcome{background:white;color:var(--ink);min-height:0}
+.welcome:before{display:none}
+.welcome-copy{width:100%;padding:var(--inner)}
+.welcome h2{font-size:clamp(23px,2vw,32px);font-weight:650;letter-spacing:-.036em;margin:7px 0}
+.welcome .eyebrow{color:var(--accent);font-weight:600}
+.welcome .eyebrow i{background:#248a3d;box-shadow:none}
+.welcome p,.welcome p svg,.welcome small{color:var(--muted)}
+.welcome p{margin:0 0 16px;font-size:15px}
+body .btn,.welcome .btn{font-weight:550;border-radius:22px;min-height:42px}
+.welcome .btn{color:var(--accent);background:#eff5ff;border:0}
+body .btn.primary,.welcome .btn.primary{border-radius:22px;background:var(--accent);color:white;font-weight:550;box-shadow:none}
+body .btn.primary:hover:not(:disabled){background:#005aba;box-shadow:none;transform:none}
+.weekday{background:transparent;color:var(--muted);border-radius:16px}
+.weekday.chosen{box-shadow:none;background:var(--accent)}
+#modal{padding:26px;border-radius:26px;background:#fff;box-shadow:0 18px 80px #11111b30,0 0 0 1px #00000009}
+#modal::backdrop{background:#11121a35;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#modal [data-action=close].ib{background:#ededf0;color:#515158;border-radius:50%;width:34px;height:34px}
+#modal:has(.intro){width:min(410px,92vw);padding:30px}
+#modal:has(.intro)>.section-title{position:absolute;right:14px;top:14px;margin:0}
+#modal:has(.intro) #modal-heading{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.intro{text-align:center;display:flex;flex-direction:column;align-items:center}
+.intro img{border-radius:17px;box-shadow:0 5px 14px #0067d629}
+.intro h2{font-size:27px;line-height:1.12;letter-spacing:-.036em;margin:20px 0 0}
+#modal .intro p{font-size:16px;color:var(--muted);line-height:1.42;margin:14px 0 21px}
+#modal .intro .btn{width:100%;margin:0 0 10px;min-height:46px;font-size:16px;border:0}
+.intro .btn:not(.primary){background:#efeff4;color:var(--accent)}
+.intro .link{margin:5px 0 0;font-size:15px}
+#modal #credentials .fine{font-size:14px;line-height:1.4;color:var(--muted)}
+#credentials .link{justify-self:center}
+#credentials .error:empty{display:none}
+@media(min-width:1050px){
+ .welcome-copy{display:grid;grid-template-columns:1fr auto auto;gap:0 10px;align-items:center}
+ .welcome-copy>:is(h2,p,.eyebrow){grid-column:1}
+ .welcome-copy>p{margin:0}
+ .welcome-copy>:is(.btn,.banner-actions){grid-row:1/4;grid-column:2;margin:0}
+ .welcome-copy>.btn+.btn{grid-column:3}
+}
+@media(max-width:600px){
+ #modal,#modal:has(.intro){padding:22px}
+ #rail .navitem{min-height:45px}
+ .welcome .btn,.welcome .btn.primary{padding:10px 12px;font-size:14px;margin-bottom:5px}
+ #dock{inset:auto 8px max(8px,env(safe-area-inset-bottom));padding:5px;border-radius:26px;border:1px solid #ffffffcd;background:#ffffffed;backdrop-filter:blur(20px) saturate(170%);-webkit-backdrop-filter:blur(20px) saturate(170%);box-shadow:0 5px 28px #1212221c,0 0 0 1px #00000008}
+ #dock .navitem{border-radius:21px;font-weight:550}
+ #dock .navitem.active{background:#e8e8ed;color:var(--accent)}
+}
+#modal:has(.intro)>.section-title{z-index:2;width:auto}
