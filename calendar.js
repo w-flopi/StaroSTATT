@@ -147,7 +147,8 @@
   const previous = {day: 'Предыдущий день', week: 'Предыдущая неделя', month: 'Предыдущий месяц'};
   const following = {day: 'Следующий день', week: 'Следующая неделя', month: 'Следующий месяц'};
   const views = {day: () => weekStrip() + dailyAgenda(), week: weeklyAgenda, month: monthGrid};
-  root.innerHTML = '<section class="cal panel" aria-label="Календарь занятий"><div class="cal-inner">' +
+  const fragment=document.createElement('template');
+  fragment.innerHTML = '<section class="cal panel" aria-label="Календарь занятий"><div class="cal-inner">' +
    '<div class="cal-toolbar"><div class="cal-modes" role="group" aria-label="Вид расписания">' +
    Object.entries(modeNames).map(([key, name]) => '<button type="button" data-cal-mode="' + key +
     '" aria-pressed="' + (key === mode) + '">' + name + '</button>').join('') + '</div>' +
@@ -160,6 +161,18 @@
    nav('flip', icon('arrow-left-right', 15) + (weekType === 'odd' ? 'Нечётная' : 'Чётная') + ' неделя',
     'cal-parity', 'title="Поменять чётность недель"') + '</div></div>' +
    '<div data-cal-view="' + mode + '">' + views[mode]() + '</div></div></section>';
+  const previousModes=root.querySelector('.cal-modes');
+  if(previousModes){
+   for(const button of previousModes.querySelectorAll('button[data-cal-mode]')){
+    button.setAttribute('aria-pressed',String(button.dataset.calMode===mode));
+   }
+   for(const selector of ['.cal-period','[data-cal-view]']){
+    root.querySelector(selector).replaceWith(fragment.content.querySelector(selector));
+   }
+  }else root.replaceChildren(fragment.content);
+  const modes=root.querySelector('.cal-modes');
+  window.updateTrack?.(modes,mode);
+  if(previousModes)return;
   root.querySelector('.cal-inner').addEventListener('click', event => {
    const trigger = event.target.closest('button[data-action^="day:"]');
    if (!trigger || event.detail !== 0) return;
@@ -170,7 +183,7 @@
   });
   root.querySelector('.cal-modes').addEventListener('click', event => {
    const button = event.target.closest('[data-cal-mode]');
-   if (!button || button.dataset.calMode === mode) return;
+   if (!button || button.getAttribute('aria-pressed') === 'true') return;
    state.set(root, button.dataset.calMode);
    window.renderCalendar(root, current);
    root.querySelector('[data-cal-mode="' + button.dataset.calMode + '"]').focus({preventScroll: true});

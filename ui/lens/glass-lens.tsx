@@ -139,7 +139,8 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
 
   useEffect(() => {
     const canvas = canvasRef.current
-    const root = canvas?.parentElement
+    const parent = canvas?.parentElement
+    const root = parent?.hasAttribute('data-lens-mount') ? parent.parentElement : parent
     const ctx = canvas?.getContext('2d')
     const engine = disabled ? null : getGlassEngine()
     if (!canvas || !root || !ctx || !engine) return
@@ -202,7 +203,7 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
       mx.v = my.v = mw.v = mh.v = mr.v = 0
     }
     const options = () =>
-      [...root.querySelectorAll<HTMLElement>('button[data-action]')].map((el) => {
+      [...root.querySelectorAll<HTMLElement>('button[data-action],button[data-cal-mode]')].map((el) => {
         const a = root.getBoundingClientRect()
         const b = el.getBoundingClientRect()
         return { el, x: b.left - a.left + b.width / 2, y: b.top - a.top + b.height / 2, w: b.width, h: b.height }
@@ -533,7 +534,7 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
     const onDown = (e: PointerEvent) => {
       byKey = false
       if (e.button !== 0 || finger !== -1 || reduced.matches || !target || !view.visible) return
-      const option = e.target instanceof Element ? e.target.closest('button[data-action]') : null
+      const option = e.target instanceof Element ? e.target.closest('button[data-action],button[data-cal-mode]') : null
       if (!option) return
       clearTimeout(holdTimer)
       clearTimeout(graceTimer)

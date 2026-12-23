@@ -83,9 +83,25 @@ function shell(){
  document.documentElement.classList.toggle('contrast',data.contrast);
  document.documentElement.classList.toggle('still',!data.motion);
  const rail=$('#rail');
- rail.innerHTML='<div class="rail-top">'+action('go:home',logo,'logo')+ib('closemenu','x','Закрыть меню','ib mobile')+'</div>'+
- action('switch',icon('graduation-cap',24)+'<span><b>'+esc(g.name)+'</b><small>'+num(g.students.length,'студент','студента','студентов')+'</small></span>'+icon(data.groups.length>1?'chevrons-up-down':'chevron-right',16),'group-choose','aria-label="Моя группа, '+esc(g.name)+'"')+
- '<nav aria-label="Разделы">'+Object.keys(pageMap).slice(0,7).map(nav).join('')+'</nav><div class="rail-end">'+nav('settings')+nav('help')+'<div class="local">'+(account.user?icon('cloud',16)+account.status():icon('hard-drive',16)+(localFailure?'Только в памяти':'На этом устройстве'))+'</div></div>';
+ if(!rail.querySelector('nav')){
+  rail.innerHTML='<div class="rail-top">'+action('go:home',logo,'logo')+ib('closemenu','x','Закрыть меню','ib mobile')+'</div><nav aria-label="Разделы">'+Object.keys(pageMap).map(nav).join('')+'</nav><div class="local"></div>';
+ }
+ const track=rail.querySelector('nav');
+ rail.querySelector('.group-choose')?.remove();
+ track.insertAdjacentHTML('beforebegin',action('switch',icon('graduation-cap',24)+'<span><b>'+esc(g.name)+'</b><small>'+num(g.students.length,'студент','студента','студентов')+'</small></span>'+icon(data.groups.length>1?'chevrons-up-down':'chevron-right',16),'group-choose','aria-label="Моя группа, '+esc(g.name)+'"'));
+ for(const item of track.querySelectorAll('button')){
+  const active=item.dataset.action==='go:'+page;
+  item.classList.toggle('active',active);
+  if(active)item.setAttribute('aria-current','page');else item.removeAttribute('aria-current');
+ }
+ const tasksButton=track.querySelector('[data-action="go:tasks"]');
+ tasksButton.querySelector('small')?.remove();
+ const count=openTasks().length;
+ if(count)tasksButton.insertAdjacentHTML('beforeend','<small>'+count+'</small>');
+ rail.querySelector('.local').innerHTML=(account.user?icon('cloud',16)+account.status():icon('hard-drive',16)+(localFailure?'Только в памяти':'На этом устройстве'));
+ window.updateTrack?.(track,page,true);
+ const modes=$('.cal-modes');
+ if(modes)window.updateTrack?.(modes,modes.querySelector('[aria-pressed=true]')?.dataset.calMode);
  const dockPages=['home','schedule','journal','group'];
  if(window.renderDock){
   const items=dockPages.map(key=>({action:'go:'+key,label:pageMap[key][0],svg:icon(pageMap[key][1],21)}));
@@ -118,6 +134,7 @@ $('.skip').onclick=e=>{e.preventDefault();root.focus()};
 
 function render(animate=false){
  shell();document.title=pageMap[page][0]+' · StaroSTATT';
+ window.releaseTrack?.(root.querySelector('.cal-modes'));
  root.innerHTML='';root.dataset.page=page;
  const pages={home,schedule,tasks,notes,help,settings,journal:window.renderJournal,reports:window.renderReports,group:window.renderGroup};
  pages[page](root,current,lessonId);

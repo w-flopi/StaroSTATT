@@ -27,6 +27,6 @@
 
 Эффект стекла адаптирован из https://github.com/waldbach/liquid-glass-css (MIT, assets/LIQUID-GLASS-LICENSE.txt).
 
-## Нижняя навигация
+## Стеклянная навигация
 
-В архиве есть готовый assets/dock.js. Для пересборки в папке ui выполните `pnpm install --frozen-lockfile`, затем `pnpm run build`. React 19 и React DOM распространяются по лицензии MIT (ui/REACT-LICENSE). GlassLens и движок взяты из https://github.com/bilalgursen/liquid-glass (ui/lens/LICENSE). Линза адаптирована для кнопок навигации. Отражение остальной страницы отключено. Без WebGL2 используется CSS-переход.
+В архиве есть готовый assets/dock.js. Для пересборки в папке ui выполните `pnpm install --frozen-lockfile`, затем `pnpm run build`. React 19 и React DOM распространяются по лицензии MIT (ui/REACT-LICENSE). GlassLens и движок взяты из https://github.com/bilalgursen/liquid-glass (ui/lens/LICENSE). Линза используется в нижней панели, боковом меню и переключателе периода в расписании. Отражение остальной страницы отключено. Без WebGL2 используется CSS-переход.

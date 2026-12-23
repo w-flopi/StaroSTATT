@@ -224,3 +224,50 @@ body .btn.primary::after{content:"";position:absolute;inset:1px;border-radius:in
 }
 @media(max-width:350px){#dock{inset-inline:6px;--rim:4px}#dock .navitem{font-size:9px}}
 @media print{#dock{display:none!important}}
+
+/* Shared moving glass for the desktop rail and schedule view selector. */
+#rail nav{display:flex;flex-direction:column;flex:1 0 auto;gap:5px}
+#rail nav [data-action="go:settings"]{margin-top:auto}
+#rail nav [data-action="go:notes"]{margin-bottom:20px}
+.glass-track{position:relative;isolation:isolate}
+.glass-track button{position:relative;isolation:isolate}
+#rail .glass-track .navitem.active,.glass-track.cal-modes [aria-pressed=true]{
+ background:transparent;border-color:transparent;box-shadow:none;color:#065d58
+}
+.glass-track [data-glass-highlight]{
+ position:absolute;inset:0;pointer-events:none;z-index:-1;
+ border-radius:inherit;background-color:#c3e9e1;box-shadow:var(--button);
+ background-image:linear-gradient(112deg,transparent 34%,#ffffffa6 48%,transparent 62%);
+ background-size:260% 100%;background-position:-40% 0
+}
+.glass-track[data-glass-moving] [data-glass-highlight]{opacity:0}
+#rail .glass-track[data-glass-traveling] .navitem.active,.cal-modes[data-glass-traveling] button[aria-pressed=true]{color:var(--ink)}
+.cal-modes.glass-track{border:0;box-shadow:var(--edge);background-color:#fffaf490;border-radius:22px;padding:4px}
+.cal-modes.glass-track button{min-height:40px;border:0;border-radius:20px;font-weight:600}
+@media(max-width:600px){.cal-modes.glass-track button{min-height:44px}}
+@media(prefers-reduced-motion:no-preference){
+ html:not(.still) .glass-track:not([data-glass-moving]) [data-glass-highlight]{animation:lensLight .78s ease-out}
+ html:not(.still) .glass-track button{transition:color .22s}
+ html:not(.still) button:not(.navitem,.tick,.bell,[data-cal-mode],.primary){
+  position:relative
+ }
+ html:not(.still) button:not(.navitem,.tick,.bell,[data-cal-mode],.primary)::after{
+  content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+  background:linear-gradient(112deg,transparent 33%,#96e9db29 42%,#ffffff85 49%,#b1f5ee32 56%,transparent 67%) 100% 0/320% 100% no-repeat;
+  opacity:0
+ }
+ @media(hover:hover){
+  html:not(.still) button:not(.navitem,.tick,.bell,[data-cal-mode],.primary,:disabled):hover::after{
+   animation:controlLight .62s ease-out
+  }
+ }
+ html:not(.still) button:not(.navitem,.tick,.bell,[data-cal-mode],:disabled):active::after{
+  animation:pressLight .38s ease-out both
+ }
+ html:not(.still) button:is(.bell,.tick):hover{box-shadow:inset 0 0 12px #71dbc535,0 1px 5px #204a4215;transition:box-shadow .25s}
+ html:not(.still) [data-cal-view]{animation:enterPortal .26s ease-out}
+}
+@keyframes controlLight{0%{background-position:100% 0;opacity:0}30%,65%{opacity:1}100%{background-position:0 0;opacity:0}}
+@keyframes pressLight{from{box-shadow:inset 0 0 0 1px #fff;opacity:1}to{box-shadow:inset 0 0 14px #9dddd780;opacity:1}}
+.control-glow{position:absolute;inset:0;pointer-events:none;border-radius:inherit;opacity:0}
+button:has(>.control-glow){position:relative}
