@@ -9,8 +9,8 @@
 .cal-new{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--accent);border:1px dashed var(--line);border-radius:14px;min-height:44px;width:100%;font-size:14px}
 .cal-agenda .cal-new{margin-top:12px}
 .cal-week .cal-new{border:none;justify-content:flex-start;padding:0 8px}
-.slots{display:flex;overflow-x:auto;gap:8px;padding:4px 2px;scrollbar-width:thin}
-.slots button{white-space:nowrap;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:14px;font-size:13px;font-variant-numeric:tabular-nums}
+.slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(9.4em,30%)),1fr));font-size:13px;gap:8px;padding:4px 2px;min-width:0;overflow:clip}
+.slots button{white-space:nowrap;min-height:44px;padding:0 4px;border:1px solid var(--line);border-radius:14px;font-size:13px;font-variant-numeric:tabular-nums}
 .slots button.busy{color:var(--muted);border-style:dashed}
 .slots button.busy:before{content:'• ';color:#ffb579}
 .slots button[aria-pressed=true]{color:var(--ink);background:var(--soft);border:1px solid var(--accent)}
@@ -130,3 +130,6 @@ body :is(.week,.cal-weekstrip).glass-track[data-glass-traveling] button[aria-pre
  html:not(.still) #credentials.signup>label:nth-of-type(5){animation-delay:160ms}
 }
 @keyframes signup-field{from{opacity:.4;transform:translateY(7px)}}
+
+/* Keep glass behind dialog text, never on a masked overlay above it. */
+body dialog:is(#modal,.gr-dialog,.jr-dialog)::before{content:none}

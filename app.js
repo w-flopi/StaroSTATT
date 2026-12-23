@@ -460,8 +460,6 @@ function editLesson(id,day=current){
   for(const name of ['title','room','teacher','type'])fields[name].value=item?.[name]||(name==='type'?types[0]:'')
  };
  clashes();
- const chosen=form.querySelector('.slots [aria-pressed=true]');
- if(chosen)chosen.parentNode.scrollLeft=Math.max(0,chosen.offsetLeft-chosen.parentNode.offsetLeft-10);
  if(l&&!l.movedFrom)modal.querySelector('footer').insertAdjacentHTML('beforebegin','<div class="row">'+action('reschedule:'+id,'Перенести')+action('cancelclass:'+id,'Отменить пару','btn danger')+'</div>')
 
 }
