@@ -1,0 +1,3 @@
+[build]
+  command = "mkdir -p dist && cp -R assets *.css *.js index.html manifest.webmanifest dist/"
+  publish = "dist"
