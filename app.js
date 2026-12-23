@@ -37,7 +37,7 @@ function openLocal(){
  if(!seen||location.hash==='#login')welcome();
 }
 function welcome(){
- show('Добро пожаловать','<div class="intro"><img src="assets/icon.svg?v=tide4" width="70" height="70" alt=""><h2>Добро пожаловать<br>в StaroSTATT</h2><p>Ведите расписание и отмечайте посещаемость без регистрации. Данные останутся только в этом браузере.</p>'+action('close','Продолжить локально','btn primary full')+action('login','Войти в аккаунт','btn full')+action('register','Создать аккаунт','link')+'</div>');
+ show('Добро пожаловать','<div class="intro"><img src="assets/icon.svg?v=graphite6" width="70" height="70" alt=""><h2>Добро пожаловать<br>в StaroSTATT</h2><p>Ведите расписание и отмечайте посещаемость без регистрации. Данные останутся только в этом браузере.</p>'+action('close','Продолжить локально','btn primary full')+action('login','Войти в аккаунт','btn full')+action('register','Создать аккаунт','link')+'</div>');
  modal.querySelector('.primary').focus();
 }
 modal.addEventListener('close',()=>{
@@ -77,7 +77,7 @@ window.api={weekType,dayEvents,group,lessons,date,save,uid,go,esc,icon,toast};
 const action=(a,txt,cls='btn',attrs='')=>'<button type="button" class="'+cls+'" data-action="'+esc(a)+'" '+attrs+'>'+txt+'</button>';
 const ib=(a,i,title,cls='ib',size=19)=>action(a,icon(i,size),cls,'title="'+esc(title)+'" aria-label="'+esc(title)+'"');
 const nav=p=>action('go:'+p,icon(pageMap[p][1],21)+'<span>'+pageMap[p][0]+'</span>'+(p==='tasks'&&openTasks().length?'<small>'+openTasks().length+'</small>':''),'navitem'+(page===p?' active':''),'aria-label="'+pageMap[p][0]+'" title="'+pageMap[p][0]+'" '+(page===p?'aria-current="page"':''));
-const logo='<img src="assets/icon.svg?v=tide4" alt="" width="36" height="36">StaroSTATT';
+const logo='<img src="assets/icon.svg?v=graphite6" alt="" width="36" height="36">StaroSTATT';
 function shell(){
  const g=group();
  document.documentElement.classList.toggle('contrast',data.contrast);
@@ -108,7 +108,7 @@ function shell(){
   items.push({action:'menu',label:'Ещё',svg:icon('menu',21)});
   renderDock(items,dockPages.includes(page)?dockPages.indexOf(page):4,!!data.motion)
  }else  $('#dock').innerHTML=['home','schedule','journal','group'].map(nav).join('')+action('menu',icon('menu',21)+'<span>Ещё</span>','navitem');
- $('#top').innerHTML=ib('menu','menu','Открыть меню','ib mobile')+'<img class="phone-logo" width="30" height="30" src="assets/icon.svg?v=tide4" alt="StaroSTATT"><h1>'+pageMap[page][0]+'</h1>'+(page==='home'?'<span class="top-date">'+cap(fmt(date(),{weekday:'long',day:'numeric',month:'long'}))+'</span>':'')+'<div class="tools">'+action('search',icon('search',18)+'<span>Поиск</span><kbd>'+(/Mac/.test(navigator.platform)?'⌘':'Ctrl')+' K</kbd>','search','aria-label="Поиск"')+
+ $('#top').innerHTML=ib('menu','menu','Открыть меню','ib mobile')+'<img class="phone-logo" width="30" height="30" src="assets/icon.svg?v=graphite6" alt="StaroSTATT"><h1>'+pageMap[page][0]+'</h1>'+(page==='home'?'<span class="top-date">'+cap(fmt(date(),{weekday:'long',day:'numeric',month:'long'}))+'</span>':'')+'<div class="tools">'+action('search',icon('search',18)+'<span>Поиск</span><kbd>'+(/Mac/.test(navigator.platform)?'⌘':'Ctrl')+' K</kbd>','search','aria-label="Поиск"')+
  ib('bell','bell','Уведомления','ib bell'+(urgent().length&&data.seen!==signal()?' unread':''),21)+
  action('profile',portrait(data.avatar)+'<span><b>'+esc(data.name)+'</b><small>'+ (account.user?esc(g.name):localFailure?'Только в памяти':'Локально')+'</small></span>'+icon('chevron-down',16),'profile','aria-label="Профиль"')+'</div>';
 }

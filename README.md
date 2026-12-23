@@ -30,3 +30,7 @@
 ## Стеклянная навигация
 
 В архиве есть готовый assets/dock.js. Для пересборки в папке ui выполните `pnpm install --frozen-lockfile`, затем `pnpm run build`. React 19 и React DOM распространяются по лицензии MIT (ui/REACT-LICENSE). GlassLens и движок взяты из https://github.com/bilalgursen/liquid-glass (ui/lens/LICENSE). Линза используется в нижней панели, боковом меню и переключателе периода в расписании. Отражение остальной страницы отключено. Без WebGL2 используется CSS-переход.
+
+## Шрифты
+
+Меню и заголовки используют установленные в системе Benzin Semibold и ExtraBold. Эти файлы в проект не входят. В остальных случаях браузер загружает Unbounded 600 из assets (SIL OFL, assets/UNBOUNDED-LICENSE.txt). Основной текст набран системным шрифтом.
