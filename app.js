@@ -83,6 +83,7 @@ function shell(){
  const g=group();
  document.documentElement.classList.toggle('contrast',data.contrast);
  document.documentElement.classList.toggle('still',!data.motion);
+ window.setSnow(data.snow!==false && !!data.motion && !data.contrast);
  const rail=$('#rail');
  if(!rail.querySelector('nav')){
   rail.innerHTML='<div class="rail-top">'+action('go:home',logo,'logo')+ib('closemenu','x','Закрыть меню','ib mobile')+'</div><nav aria-label="Разделы">'+Object.keys(pageMap).map(nav).join('')+'</nav><div class="local"></div>';
@@ -243,7 +244,7 @@ function help(){
 function settings(){
  root.innerHTML='<section class="panel pad settings">'+head('Профиль и интерфейс')+
  '<div class="pref"><span>'+esc(account.user?.email||'Локальный журнал')+'</span>'+action('profile','Мой профиль','btn primary')+'</div><div class="pref"><span>Имя старосты</span>'+action('rename',esc(data.name)+icon('pencil',16))+'</div>'+
- [['motion','Анимации интерфейса'],['contrast','Увеличенный контраст']].map(([key,title])=>'<label class="pref">'+title+'<input type="checkbox" data-pref="'+key+'" '+(data[key]?'checked':'')+'></label>').join('')+
+ [['motion','Анимации интерфейса'],['snow','Снег и сугробы'],['contrast','Увеличенный контраст']].map(([key,title])=>'<label class="pref">'+title+'<input type="checkbox" data-pref="'+key+'" '+((key==='snow'?data.snow!==false:data[key])?'checked':'')+'></label>').join('')+
  '<div class="pref"><span>Текущая группа</span>'+action('switch',esc(group().name)+icon(data.groups.length>1?'chevrons-up-down':'chevron-right',16))+'</div></section>'+
  '<section class="panel pad settings">'+head('Резервная копия')+'<p>Копия содержит открытые данные группы. Храните её в безопасном месте. Скачайте копию перед очисткой данных или сменой устройства.</p><div class="row">'+action('backup',icon('download',17)+'Скачать копию','btn primary')+action('restore',icon('upload',17)+'Восстановить')+'<input hidden type="file" id="backup-file" accept=".json"></div></section>'
 }

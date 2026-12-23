@@ -138,3 +138,5 @@ body dialog:is(#modal,.gr-dialog,.jr-dialog)::before{content:none}
 #modal .slots.glass-track[data-glass-traveling] button[aria-pressed=true]{color:var(--ink)}
 #modal .slots.glass-track button::after{display:none}
 #modal .slots.glass-track button:active{transform:none}
+#winter{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:10;user-select:none}
+@media print,(prefers-reduced-motion:reduce){#winter{display:none}}
