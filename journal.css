@@ -110,7 +110,7 @@
 .jr-page .jr-actions .btn {padding:0 15px;min-height:40px;font-size:13px;}
 .jr-meter {margin:18px var(--jr-pad) 0;display:flex;overflow:hidden;height:5px;border-radius:4px;background:var(--line);}
 .jr-meter i {width:0;background:var(--jr-color);transition:width .23s ease-out;}
-.jr-present {--jr-color:#159869;--jr-tint:#e2f6ec;--jr-fg:#086544;}
+.jr-present {--jr-color:#0f4c9e;--jr-tint:#e1eaf7;--jr-fg:#042f69;}
 .jr-absent {--jr-color:#df5261;--jr-tint:#ffebed;--jr-fg:#ad293c;}
 .jr-late {--jr-color:#eaa22d;--jr-tint:#fff4d8;--jr-fg:#8d5508;}
 .jr-excused {--jr-color:#4b88e1;--jr-tint:#e7f2ff;--jr-fg:#245db1;}
@@ -147,7 +147,7 @@
 }
 .jr-row:nth-child(4n+2) .jr-avatar {background:#e2f0fc;color:#33649a;}
 .jr-row:nth-child(4n+3) .jr-avatar {background:#fcece1;color:#945535;}
-.jr-row:nth-child(4n+4) .jr-avatar {background:#e0f3ed;color:#2d7660;}
+.jr-row:nth-child(4n+4) .jr-avatar {background:#dee8f5;color:#274c7c;}
 .jr-student div {min-width:0;}
 .jr-student strong {display:block;font-size:14px;line-height:1.36;letter-spacing:-.015em;font-weight:650;overflow-wrap:anywhere;}
 .jr-student small {margin-top:3px;display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--muted);font-size:12px;}

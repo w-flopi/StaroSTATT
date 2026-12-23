@@ -21,32 +21,8 @@ const parity=d=>Math.abs(Math.round((dt(monday(d))-dt('2024-01-01'))/604800000))
 const num=(n,a,b,c)=>n+' '+(n%100>=11&&n%100<=14?c:n%10===1?a:n%10>1&&n%10<5?b:c);
 const taskCount=n=>num(n,'дедлайн','дедлайна','дедлайнов');
 const pretty=d=>d===date()?'Сегодня':d===shift(date(),1)?'Завтра':d===shift(date(),-1)?'Вчера':fmt(d);
-const storageKey='starostatt.workspace.v2';
 function empty(name){return {id:uid(),name,students:[],lessons:[],history:{},marks:{},tasks:[],notes:[],exceptions:[],flip:false}}
-function initial(){
- const g=empty('ИБМ1-32Б');g.demo=true;
- g.students=['Алексеева Анна','Белов Артём','Васильева Полина','Громов Илья','Денисова Кира','Егоров Алексей','Жукова Елизавета','Зайцев Максим','Иванова Дарья','Ким Андрей','Козлова Ольга','Лебедев Иван','Ли Алиса','Миронова Вера','Новиков Марк','Орлов Михаил','Павлова Софья','Петров Никита','Савельев Тимур','Соколова Алина','Фролов Даниил','Чернова Диана','Шмидт Олег','Яковлева Елена'].map(name=>({id:uid(),name}));
- const topics=['Высшая математика','Программирование','Английский язык','Физика','Информатика','История России','Экономика'];
- const times=[['09:00','10:30'],['10:45','12:15'],['13:00','14:30'],['14:45','16:15']];
- for(let i=0;i<7;i++){
-  const day=(weekday(date())+i)%7;
-  if(i&&day===6)continue;
-  const order=[[0,1,2],[3,4,0],[1,2,6,3],[4,0,5],[6,1,2],[3,5,4,0],[1,3]][i];
-  order.forEach((v,j)=>g.lessons.push({id:uid(),date:'',weekday:day,parity:'all',title:topics[v],start:times[j][0],end:times[j][1],type:['Лекция','Лабораторная','Семинар','Практика'][j],room:['312','405','218','112'][j]}))
- }
- for(let i=14;i>0;i--){
-  const day=shift(date(),-i);
-  g.lessons.filter(l=>l.weekday===weekday(day)).forEach((l,k)=>{
-   const key=day+'|'+l.id;g.history[key]={...l};g.marks[key]={};
-   g.students.forEach(({id},j)=>{g.marks[key][id]={status:(j+i*k)%(7+i%6)===0?'absent':'present',note:'',answers:0}})
-  })
- }
- g.tasks=[['Сдать лабораторную №3','Программирование',0],['Собрать отчёты по практике','Практика',1],['Подготовить презентацию','Английский язык',3],['Отправить список куратору','Группа',5]].map(([title,subject,n])=>({id:uid(),title,subject,due:shift(date(),n),done:false,details:''}));
- g.notes=[{id:uid(),title:'Встреча с куратором',text:'Уточнить даты зимней сессии и расписание консультаций.',pinned:true},{id:uid(),title:'Темы курсовых',text:'Собрать список тем и научных руководителей у группы.',pinned:false}];
- return {groups:[g],active:g.id,name:'Эмиль',motion:true,contrast:false,seen:''};
-}
-let data,readError=false;
-try{data=JSON.parse(localStorage.getItem(storageKey))||initial()}catch{data=initial();readError=true}
+let data=null;
 const group=()=>data.groups.find(g=>g.id===data.active);
 const weekType=d=>group().flip?(parity(d)==='odd'?'even':'odd'):parity(d);
 const lessons=d=>{
@@ -61,12 +37,9 @@ const lessons=d=>{
 let page='home',current=date(),lessonId,filter='open',timer;
 const openTasks=()=>group().tasks.filter(t=>!t.done).sort((a,b)=>a.due.localeCompare(b.due));
 const urgent=()=>openTasks().filter(t=>t.due<=shift(date(),1));
-let memoryOnly=readError;
 function toast(message){$('#toast').textContent=message;$('#toast').classList.add('visible');clearTimeout(timer);timer=setTimeout(()=>$('#toast').classList.remove('visible'),4600)}
 function save(){
- if(account.user){account.save(data);shell();return}
- try{if(readError)throw Error();localStorage.setItem(storageKey,JSON.stringify(data));memoryOnly=false}catch{memoryOnly=true;toast('Хранилище недоступно. Скачайте копию в настройках.')}
- shell()
+ if(data&&account.user){account.save(data);shell()}
 }
 const dayEvents=d=>Object.entries(group().changes||{}).filter(([k])=>k.startsWith(d+"|")).map(([,v])=>v);
 window.api={weekType,dayEvents,group,lessons,date,save,uid,go,esc,icon,toast};
@@ -80,12 +53,12 @@ function shell(){
  document.documentElement.classList.toggle('still',!data.motion);
  const rail=$('#rail');
  rail.innerHTML='<div class="rail-top">'+action('go:home',logo,'logo')+ib('closemenu','x','Закрыть меню','ib mobile')+'</div>'+
- action('switch',icon('graduation-cap',24)+'<span><b>'+esc(g.name)+'</b><small>'+num(g.students.length,'студент','студента','студентов')+'</small></span>'+icon('chevrons-up-down',16),'group-choose','aria-label="Сменить группу, '+esc(g.name)+'"')+
- '<nav aria-label="Разделы">'+Object.keys(pageMap).slice(0,7).map(nav).join('')+'</nav><div class="rail-end">'+nav('settings')+nav('help')+'<div class="local">'+icon(memoryOnly?'cloud-off':'hard-drive',16)+(account.user?account.status():memoryOnly?'Только в памяти':g.demo?'Демогруппа':'В этом браузере')+'</div></div>';
+ action('switch',icon('graduation-cap',24)+'<span><b>'+esc(g.name)+'</b><small>'+num(g.students.length,'студент','студента','студентов')+'</small></span>'+icon('chevrons-up-down',16),'group-choose','aria-label="Моя группа, '+esc(g.name)+'"')+
+ '<nav aria-label="Разделы">'+Object.keys(pageMap).slice(0,7).map(nav).join('')+'</nav><div class="rail-end">'+nav('settings')+nav('help')+'<div class="local">'+icon('cloud',16)+account.status()+'</div></div>';
  $('#dock').innerHTML=['home','journal','schedule','tasks'].map(nav).join('')+action('menu',icon('menu',21)+'<span>Ещё</span>','navitem');
  $('#top').innerHTML=ib('menu','menu','Открыть меню','ib mobile')+'<img class="phone-logo" width="30" height="30" src="assets/logo.svg" alt="StaroSTATT"><h1>'+pageMap[page][0]+'</h1>'+(page==='home'?'<span class="top-date">'+cap(fmt(date(),{weekday:'long',day:'numeric',month:'long'}))+'</span>':'')+'<div class="tools">'+action('search',icon('search',18)+'<span>Поиск</span><kbd>'+(/Mac/.test(navigator.platform)?'⌘':'Ctrl')+' K</kbd>','search','aria-label="Поиск"')+
  ib('bell','bell','Уведомления','ib bell'+(urgent().length&&data.seen!==signal()?' unread':''),21)+
- action('profile','<span class="monogram" aria-hidden="true">'+esc(data.name.trim().split(/\s+/).slice(0,2).map(w=>w.charAt(0)).join('').toUpperCase())+'</span><span><b>'+esc(data.name)+'</b><small>'+ (account.user?'Староста':'Гость · Войти')+'</small></span>'+icon('chevron-down',16),'profile','aria-label="Профиль"')+'</div>';
+ action('profile',portrait(data.avatar)+'<span><b>'+esc(data.name)+'</b><small>'+ esc(g.name)+'</small></span>'+icon('chevron-down',16),'profile','aria-label="Профиль"')+'</div>';
 }
 const signal=()=>group().id+date()+urgent().map(t=>t.id).join();
 const motion=()=>data.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&window.gsap;
@@ -99,7 +72,7 @@ function go(p,d=date(),id){
  if(location.hash!==target)history.pushState(null,'',target);
  render(!stay);if(!stay){window.scrollTo(0,0);root.focus({preventScroll:true})}
 }
-function route(){
+function route(){if(!data)return;
  const [p,d,id]=location.hash.slice(1).split('/');
  page=Object.hasOwn(pageMap,p)?p:'home';current=/^\d{4}-\d\d-\d\d$/.test(d)&&iso(dt(d))===d?d:date();lessonId=id;
  modal.close();closeMenu();render(true)
@@ -116,7 +89,7 @@ function render(animate=false){
  const tl=gsap.timeline({defaults:{ease:'power3.out',clearProps:'transform,opacity'}});
  if(page==='home'){
   tl.from('.welcome-copy>*',{y:13,opacity:0,stagger:.055,duration:.52}).from('.dashboard>.panel',{opacity:0,y:14,duration:.5,stagger:.055},.12);
-  gsap.from('.bar span',{scaleY:.1,duration:.6,stagger:.045,ease:'power2.out',clearProps:'transform'});gsap.from('.contours',{x:18,opacity:0,duration:1.15,ease:'power2.out',clearProps:'transform,opacity'});
+  if($('.bar span'))gsap.from('.bar span',{scaleY:.1,duration:.6,stagger:.045,ease:'power2.out',clearProps:'transform'});
  }else tl.from(root,{opacity:0,y:6,duration:.27})
  }
 }
@@ -136,6 +109,7 @@ function nextClass(){
 }
 function banner(){
  const next=nextClass(),g=group();
+ if(!g.students.length)return '<div class="eyebrow">'+icon('users',18)+esc(g.name)+'</div><h2>Список группы пуст</h2><p>Введите имена студентов или загрузите список из Excel.</p>'+action('go:group','Добавить студентов','btn primary')+' '+action('go:schedule','Расписание','btn');
  if(!next)return '<div class="eyebrow">'+icon('calendar-days',17)+esc(g.name)+'</div><h2>В расписании пока пусто</h2><p>Добавьте занятие, чтобы открыть журнал.</p>'+action('newlesson','Добавить пару'+icon('plus',18),'btn primary');
  const {l,day,live}=next;
  const when=live?'Идёт сейчас':day===date()?'Сегодня':day===shift(date(),1)?'Завтра':fmt(day,{weekday:'short',day:'numeric',month:'long'});
@@ -143,7 +117,7 @@ function banner(){
  return '<div class="eyebrow"><i></i>'+(live?when:'Ближайшая пара · '+when)+'</div><h2>'+esc(l.title)+'</h2><p><span>'+icon('clock-3',16)+esc(l.start)+'–'+esc(l.end)+'</span>'+(l.room?'<span>'+icon('map-pin',16)+'Ауд. '+esc(l.room)+'</span>':'')+'<span>'+icon('book-open',16)+esc(l.type)+'</span></p><div class="banner-actions">'+action('next:'+day+':'+l.id,'Открыть журнал'+icon('arrow-up-right',19),'btn primary')+(marked?'<small>Отмечено '+marked+' из '+g.students.length+'</small>':'')+'</div>';
 }
 function home(){
- root.innerHTML='<section class="welcome"><img class="contours" src="assets/contours.svg" alt=""><div class="welcome-copy">'+banner()+'</div></section>'+
+ root.innerHTML='<section class="welcome"><div class="welcome-copy">'+banner()+'</div></section>'+
  '<div class="dashboard"><section class="panel agenda"></section><section class="panel deadlines">'+head('Дедлайны',ib('newtask','plus','Добавить дедлайн','ib add'))+'<div class="pending"></div>'+link('tasks','Все дедлайны')+'</section>'+
  '<section class="panel stats">'+head('Посещаемость',link('reports','К отчётам'))+stats()+'</section>'+
  '<section class="panel quick-notes">'+head('Заметки',ib('newnote','plus','Добавить заметку','ib add'))+noteRows(true)+link('notes','Все заметки')+'</section></div>';
@@ -199,20 +173,20 @@ function noteRows(mini){
 function notes(){root.innerHTML='<section class="panel pad all-notes">'+head('Заметки группы',action('newnote',icon('plus',18)+'Добавить','btn primary'))+noteRows(false)+'</section>'}
 function help(){
  root.innerHTML='<section class="panel pad help">'+head('Как пользоваться StaroSTATT')+[
- ['Как начать со своей группой?','Нажмите на название группы в меню, создайте новую и добавьте студентов списком или из Excel. Данные демогруппы останутся отдельно.'],
+ ['Как начать со своей группой?','В разделе «Группа» добавьте студентов списком или из Excel. Затем добавьте пары в расписание.'],
  ['Как задать расписание?','Выберите день в расписании и нажмите «Добавить пару». Можно создать разовую пару или повторять её еженедельно, по чётным либо нечётным неделям. Нажмите на тип недели под списком, если в вашем вузе другая чётность.'],
  ['Как отмечать посещаемость?','Откройте нужную пару. Поставьте отметки студентам по одному или всем сразу и исправьте исключения. Изменения сохраняются автоматически. В отчёты попадут только выставленные отметки.'],
  ['Как передать отчёт куратору?','В отчётах выберите период и предмет. Скачайте таблицу Excel или CSV или выберите сохранение в PDF в окне печати.'],
- ['Где хранятся данные?','В гостевом режиме данные остаются в браузере. В аккаунте изменения отправляются в облако. Проверяйте статус сохранения перед выходом. В настройках можно скачать файл со всеми данными. Храните его в безопасном месте. При очистке браузера данные могут быть удалены.'],
+ ['Где хранятся данные?','В аккаунте изменения отправляются в облако. Проверяйте статус сохранения перед выходом. В настройках можно скачать файл со всеми данными. Храните его в безопасном месте. '],
  ['Как быстро найти нужное?','Нажмите на лупу или сочетание Ctrl + K (на Mac — ⌘ K). Поиск работает по разделам, студентам, заметкам, дедлайнам и расписанию.']
- ].map(([q,a])=>'<details><summary>'+q+'</summary><p>'+a+'</p></details>').join('')+'<p class="fine">StaroSTATT · Эмиль Исиев · <a href="legacy.html">Прежний журнал</a></p></section>'
+ ].map(([q,a])=>'<details><summary>'+q+'</summary><p>'+a+'</p></details>').join('')+'<p class="fine">StaroSTATT</p></section>'
 }
 function settings(){
  root.innerHTML='<section class="panel pad settings">'+head('Профиль и интерфейс')+
- '<div class="pref"><span>'+(account.user?esc(account.user.email):'Гостевой режим')+'</span>'+action('profile',account.user?'Кабинет':'Войти или зарегистрироваться','btn primary')+'</div><div class="pref"><span>Имя старосты</span>'+action('rename',esc(data.name)+icon('pencil',16))+'</div>'+
+ '<div class="pref"><span>'+esc(account.user.email)+'</span>'+action('profile','Мой профиль','btn primary')+'</div><div class="pref"><span>Имя старосты</span>'+action('rename',esc(data.name)+icon('pencil',16))+'</div>'+
  [['motion','Анимации интерфейса'],['contrast','Увеличенный контраст']].map(([key,title])=>'<label class="pref">'+title+'<input type="checkbox" data-pref="'+key+'" '+(data[key]?'checked':'')+'></label>').join('')+
  '<div class="pref"><span>Текущая группа</span>'+action('switch',esc(group().name)+icon('chevrons-up-down',16))+'</div></section>'+
- '<section class="panel pad settings">'+head('Резервная копия')+'<p>Для переноса гостевых групп используйте файл или войдите и выберите «Скопировать гостевую группу». Скачайте копию перед очисткой данных или сменой устройства.</p><div class="row">'+action('backup',icon('download',17)+'Скачать копию','btn primary')+action('restore',icon('upload',17)+'Восстановить')+'<input hidden type="file" id="backup-file" accept=".json"></div></section>'
+ '<section class="panel pad settings">'+head('Резервная копия')+'<p>Копия содержит открытые данные группы. Храните её в безопасном месте. Скачайте копию перед очисткой данных или сменой устройства.</p><div class="row">'+action('backup',icon('download',17)+'Скачать копию','btn primary')+action('restore',icon('upload',17)+'Восстановить')+'<input hidden type="file" id="backup-file" accept=".json"></div></section>'
 }
 function show(title,body,submit,button='Сохранить',extra=''){
  closeMenu();
@@ -248,46 +222,72 @@ function note(id){
  if(n)Object.assign(n,o);else list.unshift({...o,id:uid()});save();render();toast('Заметка сохранена')
  },'Сохранить',delBtn('delnote',id))
 }
-let guestData=data,guestError=readError;
+const badges={'book-open':'Книга','orbit':'Орбита','drafting-compass':'Циркуль','telescope':'Телескоп','landmark':'Университет','graduation-cap':'Выпускник'};
+function portrait(v){
+ const initials=esc(data.name.trim().split(/\s+/).slice(0,2).map(w=>w.charAt(0)).join('').toUpperCase());
+ const picture=typeof v==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v);
+ return '<span class="monogram" aria-hidden="true">'+(picture?'<img alt="" src="'+v+'">':Object.hasOwn(badges,v)?icon(v,24):initials)+'</span>'
+}
 function profile(){
  const user=account.user;
- const name=action('rename',esc(data.name)+icon('pencil',16),'btn');
- const guest='<p>Гостевые группы хранятся на этом устройстве. После входа вы сможете скопировать нужную группу в свой кабинет.</p>'+
- action('login','Войти по почте','btn primary full')+action('register','Создать аккаунт','btn full');
- const logged=user?'<p>'+esc(user.email)+'</p>'+account.status()+
- (user.error?action('sync','Повторить сохранение','btn full'):'')+
- action('importguest','Скопировать гостевую группу','btn full')+
- action('backup','Скачать резервную копию','btn full')+
- action('logout','Выйти из аккаунта','btn full'):'';
- show(user?'Личный кабинет':'Гостевой режим','<div class="row">'+name+'</div>'+(user?logged:guest));
+ show('Мой профиль','<div class="person">'+portrait(data.avatar)+'<div><b>'+esc(data.name)+'</b><br>'+esc(user.email)+'<br>'+esc(group().name)+'</div></div><div class="row">'+action('avatar','Изменить аватар')+action('rename','Изменить имя')+'</div><p>'+account.status()+'</p>'+
+ (user.error?action('sync','Повторить сохранение','btn full'):'')+action('backup','Скачать резервную копию','btn full')+action('logout','Выйти из аккаунта','btn full'));
+}
+function editAvatar(){
+ let selected=data.avatar||'',version=0;
+ show('Аватар','<div id="preview">'+portrait(selected)+'</div><div id="choices">'+Object.entries({'':'Инициалы',...badges}).map(([v,label])=>'<button type="button" aria-label="'+label+'" title="'+label+'" data-choice="'+v+'">'+portrait(v)+'</button>').join('')+'</div><label>Своё фото (JPEG, PNG, WebP до 5 МБ)<input type="file" accept="image/jpeg,image/png,image/webp" id="photo"></label><p class="fine">Фото будет обрезано до квадрата по центру.</p>',()=>{data.avatar=selected;save()});
+ const preview=$('#preview'),photo=$('#photo'),err=modal.querySelector('.error'),btn=modal.querySelector('.primary');
+ function choose(v){
+  version++;selected=v;preview.innerHTML=portrait(v);btn.disabled=false;err.textContent='';
+  modal.querySelectorAll('[data-choice]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.choice===v)))
+ }
+ choose(selected);
+ $('#choices').onclick=e=>{const b=e.target.closest('button');if(b){photo.value='';choose(b.dataset.choice)}};
+ photo.onchange=async()=>{
+  const file=photo.files[0];if(!file)return;
+  const token=++version,url=URL.createObjectURL(file);btn.disabled=true;
+  try{
+   if(file.size>5242880||!['image/jpeg','image/webp','image/png'].includes(file.type))throw Error();
+   const img=new Image();img.src=url;await img.decode();
+   if(version!==token)return;
+   const canvas=document.createElement('canvas'),side=Math.min(img.width,img.height);
+   canvas.width=canvas.height=192;
+   const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,192,192);
+   ctx.drawImage(img,(img.width-side)/2,(img.height-side)/2,side,side,0,0,192,192);
+   choose(canvas.toDataURL('image/jpeg',.84))
+  }catch{if(token===version)err.textContent='Выберите другое фото до 5 МБ или один из значков.'}
+  finally{URL.revokeObjectURL(url)}
+ }
 }
 function credentials(mode){
  const signup=mode==='register',reset=mode==='reset';
- const title=reset?'Сброс пароля':signup?'Регистрация':'Вход в StaroSTATT';
- show(title,'<form id="credentials">'+(signup?input('Имя','name','','text','autocomplete="given-name" required maxlength="32"'):'')+
+ const title=reset?'Сброс пароля':signup?'Регистрация':'Вход в кабинет';
+ document.title=title+' · StaroSTATT';
+ const first=!$('#entry').children.length;
+ $('#entry').innerHTML='<div class="campus"><div class="identity"><span class="seal"><i></i><i></i><i></i><img src="assets/logo.svg" alt=""></span>StaroSTATT</div><h2>Личный кабинет<br>старосты</h2></div><div class="access"><form id="credentials"><h1>'+title+'</h1>'+(signup?input('Имя и фамилия','name','','text','autocomplete="name" required maxlength="32"')+input('Учебная группа','groupName','','text','required maxlength="45" placeholder="Например, ИВТ-21"'):'')+
  input('Электронная почта','email','','email','required autocomplete="username"')+
  (reset?'':input('Пароль','password','','password','required autocomplete="'+(signup?'new':'current')+'-password" minlength="'+(signup?'8':'6')+'" maxlength="256"')+
  (signup?input('Повторите пароль','repeat','','password','required autocomplete="new-password"'):'<div hidden id="recover">'+input('Прежний пароль для расшифровки журнала','old','','password','autocomplete="off"')+'</div>'))+
- '<p class="fine">'+(reset?'На почту придёт ссылка для сброса. Для расшифровки прежнего журнала понадобится старый пароль или резервная копия.':'Вход на время этой вкладки. Журнал шифруется вашим паролем. Сохраняйте копии на случай его потери.')+'</p>'+
+ '<p class="fine">'+(reset?'На почту придёт ссылка для сброса. Для расшифровки прежнего журнала понадобится старый пароль или резервная копия.':'Пароль шифрует журнал. При обновлении страницы потребуется повторный вход.')+'</p>'+
  '<span class="error" role="alert"></span><button class="btn primary">'+(reset?'Получить ссылку':signup?'Создать аккаунт':'Войти')+'</button>'+
  action(signup||reset?'login':'register',signup||reset?'Вернуться ко входу':'Создать аккаунт','link')+
- (!signup&&!reset?action('reset','Забыли пароль?','link'):'')+'</form>');
+ (!signup&&!reset?action('reset','Забыли пароль?','link'):'')+'</form></div>';
+ if(!first)$('#entry .campus').getAnimations?.({subtree:true}).forEach(a=>a.finish());
  const form=$('#credentials'),error=form.querySelector('.error');
  form.onsubmit=async e=>{
   e.preventDefault();
   const values=Object.fromEntries(new FormData(form));
-  if(signup&&(!values.name.trim()||values.password!==values.repeat)){error.textContent='Укажите имя и проверьте совпадение паролей.';return}
-  error.textContent='';form.inert=true;modal.querySelector('.ib').disabled=true;
+  if(signup&&(!values.groupName.trim()||!values.name.trim()||values.password!==values.repeat)){error.textContent='Укажите имя, группу и проверьте совпадение паролей.';return}
+  error.textContent='';form.inert=true;
   const btn=form.querySelector('.primary'),label=btn.textContent;btn.textContent='Подключение…';
   try{
    const workspace=await account.login({...values,name:values.name?.trim(),mode,empty,validate,notify:toast});
-   if(reset){modal.close();toast('Если адрес зарегистрирован, проверьте почту.');return}
-   guestData=data;guestError=readError;data=workspace;readError=false;memoryOnly=false;
-   modal.close();form.reset();go('home');toast('Личный кабинет открыт')
+   if(reset){credentials("login");toast('Если адрес зарегистрирован, проверьте почту.');return}
+   data=workspace;form.reset();$('#entry').replaceChildren();document.body.classList.remove('locked');go('home');
   }catch(err){
    error.textContent=account.message(err);
    if(err.code==='unlock'&&$('#recover'))$('#recover').hidden=false;
-  }finally{form.inert=false;modal.querySelector('.ib').disabled=false;btn.textContent=label}
+  }finally{form.inert=false;btn.textContent=label}
  }
 }
 modal.addEventListener('cancel',e=>{if($('#credentials')?.inert)e.preventDefault()});
@@ -297,17 +297,8 @@ async function signOut(accept=false){
   show('Есть несохранённые данные','<p>Перед выходом скачайте копию. При выходе изменения вне облака будут потеряны.</p>'+action('backup','Скачать копию','btn full')+action('discard','Выйти без сохранения','btn danger full'));return;
  }
  try{
-  await account.logout();data=guestData;readError=guestError;memoryOnly=readError;
-  go('home');toast('Открыт гостевой режим')
+  await account.logout();data=null;document.body.classList.add('locked');modal.close();modal.replaceChildren();root.replaceChildren();location.replace(location.href.split('#')[0]+'#login');location.reload();
  }catch(e){toast(account.message(e))}
-}
-function importGuest(){
- const options=Object.fromEntries(guestData.groups.map(g=>[g.id,g.name]));
- show('Копия группы',select('Группа с этого устройства','source',options,guestData.active)+'<p class="fine">Список, расписание, отметки и задачи будут добавлены в ваш облачный кабинет. Гостевой журнал останется на устройстве.</p>',o=>{
-  const g=structuredClone(guestData.groups.find(g=>g.id===o.source));g.id=uid();
-  while(data.groups.some(v=>v.name===g.name))g.name+=' (копия)';
-  data.groups.push(g);data.active=g.id;save();go('group')
- },'Скопировать')
 }
 function reschedule(id){
  const g=group(),l=g.lessons.find(x=>x.id===id),source=current,key=source+'|'+id;
@@ -378,13 +369,8 @@ function search(){
  };q.oninput();q.onkeydown=e=>{if(e.key==='Enter')$('#results button')?.click()}
 }
 function showGroups(){
- show('Учебные группы',data.groups.map(g=>action('group:'+g.id,icon('graduation-cap',22)+esc(g.name)+'<small>'+(g.demo?'Демо · ':'')+g.students.length+'</small>'+(g.id===data.active?icon('check',18):''),'option')).join('')+action('newgroup',icon('plus',18)+'Создать группу','btn primary full')+(data.groups.length>1?action('deletegroup','Удалить текущую группу','btn danger full'):''))
-}
-function newGroup(){
- show('Новая группа',input('Название группы','name','','text','required maxlength="45" placeholder="Например, ИВТ-21"')+'<p class="fine">У каждой группы своё расписание, журнал и задачи.</p>',o=>{
- if(!o.name||data.groups.some(g=>g.name.toLowerCase()===o.name.toLowerCase()))return 'Укажите новое название группы';
- const g=empty(o.name);data.groups.push(g);data.active=g.id;save();go('group')
- },'Создать')
+ if(data.groups.length===1){go('group');return}
+ show('Мои группы',data.groups.map(g=>action('group:'+g.id,esc(g.name)+(g.id===data.active?icon('check',18):''),'option')).join(''))
 }
 function backup(){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({version:2,data})],{type:'application/json'}));a.download='StaroSTATT-'+date()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)
@@ -402,21 +388,22 @@ document.addEventListener('change',async e=>{
  if(el.dataset.pref){data[el.dataset.pref]=el.checked;save()}
  if(el.id==='backup-file'&&el.files[0]){
  try{
- const obj=JSON.parse(await el.files[0].text());if(obj.version!==2||!validate(obj.data))throw Error();
- show('Восстановить данные?','<p>Файл заменит все текущие группы и настройки. Сначала скачайте копию, если они вам нужны.</p>',()=>{data=obj.data;readError=false;save();go('home')},'Восстановить')
+ const obj=JSON.parse(await el.files[0].text());if(obj.data.groups.length!==data.groups.length||obj.version!==2||!validate(obj.data))throw Error();
+ show('Восстановить данные?','<p>Файл заменит все текущие группы и настройки. Сначала скачайте копию, если они вам нужны.</p>',()=>{data=obj.data;save();go('home')},'Восстановить')
  }catch{toast('Не удалось прочитать копию StaroSTATT этой версии')}
  el.value=''
  }
 });
 function closeMenu(){document.body.classList.remove('menu-open');document.querySelector('main').inert=false;$('#dock').inert=false}
 document.addEventListener('keydown',e=>{
+ if(!data)return;
  if(e.key==='Escape')closeMenu();
  if((e.metaKey||e.ctrlKey)&&e.code==='KeyK'&&!$('dialog[open]')){e.preventDefault();search()}
 });
 $('#veil').onclick=closeMenu;
 document.addEventListener('click',e=>{
  const b=e.target.closest('button[data-action]');if(!b)return;
- const [a,id,ref]=b.dataset.action.split(':'),g=group();
+ const [a,id,ref]=b.dataset.action.split(':');if(!data&&!['login','register','reset'].includes(a))return;const g=data&&group();
  switch(a){
  case 'menu': document.body.classList.add('menu-open');$('main').inert=true;$('#dock').inert=true;$('#rail .mobile').focus();break;
  case 'closemenu':closeMenu();break;
@@ -424,18 +411,13 @@ document.addEventListener('click',e=>{
  case 'go':go(id,id==='schedule'?current:date());break;
  case 'search':search();break;
  case 'switch':showGroups();break;
- case 'newgroup':newGroup();break;
- case 'deletegroup':if(data.groups.length>1)show('Удалить группу?', '<p>Будут удалены список студентов, отметки, расписание и задачи. Для подтверждения введите название группы <b>'+esc(g.name)+'</b>.</p>'+input('Название группы','confirm'), o=>{
-  if(o.confirm!==g.name)return 'Название не совпадает';
-  data.groups=data.groups.filter(x=>x.id!==g.id);data.active=data.groups[0].id;save();go('home')
- },'Удалить');break;
  case 'group':data.active=id;save();go('home');break;
  case 'reschedule':reschedule(id);break;
  case 'cancelclass':cancelClass(id);break;
  case 'reinstate':reinstate(id,ref);break;
  case 'profile':profile();break;
  case 'register':case 'login':case 'reset':credentials(a);break;
- case 'importguest':importGuest();break;
+ case 'avatar':editAvatar();break;
  case 'logout':case 'discard':signOut(a==='discard');break;
  case 'sync':save();modal.close();break;
  case 'rename':show('Профиль',input('Ваше имя','name',data.name,'text','required maxlength="32"'),o=>{if(!o.name)return 'Укажите имя';data.name=o.name;save();render()});break;
@@ -480,7 +462,7 @@ document.addEventListener('click',e=>{
 matchMedia('(max-width: 860px)').addEventListener('change',closeMenu);
 let lastDay=date(),lastTime=new Date().toTimeString().slice(0,5);
 setInterval(()=>{
- if($('dialog[open]'))return;
+ if(!data||$('dialog[open]'))return;
  const time=new Date().toTimeString().slice(0,5);
  if(lastDay!==date()){
   if(current===lastDay&&page==='home')current=date();
@@ -491,5 +473,5 @@ setInterval(()=>{
  }
  lastTime=time;
 },15000);
-save();route();
+credentials('login');
 })();

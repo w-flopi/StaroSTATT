@@ -1,6 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 42 42" fill="none">
-<defs><linearGradient id="a" x1="4" y1="0" x2="35" y2="39" gradientUnits="userSpaceOnUse"><stop stop-color="#46a979"/><stop offset="1" stop-color="#0b6146"/></linearGradient></defs>
-<path fill="url(#a)" d="M3 10.6 20 2q1-.5 2 0l17 8.6q2.3 1.2 0 2.5L22 22q-1 .5-2 0L3 13q-2.3-1.2 0-2.4Z"/>
-<path fill="#105841" d="m6 18 13.8 7.1q1.2.6 2.4 0L36 18v6q0 1.3-1.2 2l-12.5 6.5q-1.3.6-2.6 0L7.2 26Q6 25.3 6 24Z"/>
-<path fill="#76b698" d="m6 29 13.8 7.1q1.2.6 2.4 0L36 29v2.2q0 1.3-1.2 2l-12.5 6.5q-1.3.6-2.6 0L7.2 33.2Q6 32.5 6 31.2Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" fill="#124b96">
+<path d="M3 23 40 4l37 19v4H3zM12 30h56v3H12z"/>
+<path fill="white" d="M14 22 40 9l26 13z"/>
+<path d="m23 20 17-8.5L57 20zM16 35h7v14l-7-2zm13 0h7v20l-7-4zm15 0h7v16l-7 4zm13 0h7v12l-7 2z"/>
+<path fill="#3286cf" d="M7 48q19 1 32 12v8Q26 57 7 56zm66 0q-19 1-32 12v8q13-11 32-12z"/>
+<path d="M2 57q22 1 38 14 16-13 38-14v7Q56 65 43 76h-6Q24 65 2 64z"/>
 </svg>

@@ -99,7 +99,7 @@ function save(data){
  s.pending=JSON.stringify(data);s.dirty=true;s.error=null;refresh(s);
  clearTimeout(s.timer);s.timer=setTimeout(()=>flush(s),230);
 }
-async function login({mode,email,password,old,name,empty,validate,notify}){
+async function login({mode,email,password,old,name,groupName,empty,validate,notify}){
  const auth=await connect();
  if(mode==='reset'){await auth.sendPasswordResetEmail(email);return}
  try{
@@ -117,7 +117,7 @@ async function login({mode,email,password,old,name,empty,validate,notify}){
   }
   if(!validate(data))throw fail('invalid');
  }else{
-  const g=empty('Моя группа');
+  const g=empty(groupName?.trim()||'Моя группа');
   data={groups:[g],active:g.id,name:name||user.displayName||email.split('@')[0].slice(0,32),motion:true,contrast:false,seen:''};
  }
  session={uid:user.uid,email:user.email,auth,db,ref,key,salt,rev:box?.revision||0,dirty:false,notify};

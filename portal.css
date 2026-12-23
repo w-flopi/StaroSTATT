@@ -1,0 +1,80 @@
+:root{--ink:#172944;--accent:#124f9e;--soft:#e7f0fc;--bg:#f2f5f9;--line:#dce3ed;--muted:#556680;--inner:clamp(16px,1.55vw,26px);--gap:20px;--pad:clamp(18px,2.4vw,40px)}
+:root.contrast{--accent:#002d68;--ink:#071933;--line:#788ca9;--muted:#293f5e}
+.locked>:is(.skip,#rail,main,#dock,#veil),#entry:empty{display:none!important}
+#entry{display:grid;grid-template-columns:50% 50%;background:white;min-height:100vh;min-height:100svh}
+.campus{color:white;background:#113f80 url(assets/facade.svg) center bottom 4%/100% auto no-repeat;padding:clamp(34px,5vw,110px)}
+.identity{display:flex;align-items:center;gap:12px;font-size:25px;font-weight:800;letter-spacing:-.04em}
+.identity img{width:50px;height:50px;filter:brightness(0) invert(1)}
+.campus h2{color:white;font-size:clamp(34px,min(4.1vw,7vh),74px);font-weight:600;letter-spacing:-.04em;line-height:1.13;margin:9vh 0 0}
+.access{display:grid;place-items:center;padding:40px 24px;min-width:0}
+#credentials{display:grid;width:min(100%,386px);gap:18px;min-width:0}
+#credentials h1{font-size:30px;line-height:1.25;margin:0 0 12px;letter-spacing:-.035em}
+#credentials label{display:grid;gap:7px;font-size:14px;font-weight:650}
+#credentials input:not([type=checkbox]){min-height:48px;font-size:16px;border:1px solid #bac8d9;border-radius:6px}
+#credentials input:focus{outline:2px solid #2164af;outline-offset:1px}
+#credentials .fine{font:400 14px/1.5 Arial,sans-serif;color:var(--muted);margin:0}
+#credentials .primary{min-height:49px;font-size:16px}
+#credentials .link{justify-self:center;color:var(--accent);font-size:15px}
+#credentials .error:empty{display:none}
+#credentials .error{color:#ab2232}
+#credentials[inert]{opacity:.75}
+.person{display:flex;align-items:center;gap:16px;overflow-wrap:anywhere;margin:18px 0}
+.monogram,.profile .monogram{background:#e2edfb;color:#124888;display:grid;place-items:center;border-radius:50%;overflow:hidden;width:40px;height:40px;font-weight:750;flex:none}
+.monogram img{width:100%;height:100%;object-fit:cover}
+.person .monogram,#preview .monogram{width:80px;height:80px;font-size:24px}
+#preview .monogram{margin:auto}
+#preview svg,.person svg{width:44px;height:44px}
+#choices{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
+#choices button{padding:2px;border-radius:50%}
+#choices [aria-pressed=true]{outline:2px solid var(--accent)}
+#rail .logo{color:#123d79}
+#rail .navitem.active{box-shadow:inset 3px 0 var(--accent)}
+body :is(.panel,.group-choose,.weekday,.search,.navitem,.ib,.btn,#modal,input:not([type=checkbox]),textarea,select){border-radius:7px}
+body .welcome{background:#113f80;min-height:0;border-radius:8px}
+body .welcome:before{display:none}
+body .welcome-copy{width:100%;padding:clamp(20px,2vw,34px)}
+.welcome h2{font-size:clamp(24px,2vw,34px);letter-spacing:-.025em}
+.welcome :is(p,p svg,.eyebrow){color:#e2efff}
+.welcome .btn.primary,.welcome .btn.primary:hover{background:white;color:#113f80;border-radius:6px}
+.welcome .btn{margin-top:5px;color:#113f80;background:#e2efff}
+.btn.primary:hover:not(:disabled){background:#093974;transform:none;box-shadow:none}
+@media(min-aspect-ratio: 8/5){.campus{background-size:auto 50vh}}
+@media(max-width:760px){
+#entry{display:flex;flex-direction:column}
+.campus{padding:19px 22px;background-size:165px auto;background-position:right -39px bottom -14px}
+.campus h2{display:none}.identity{font-size:21px}.identity img{width:38px;height:38px}
+.access{padding:36px 22px}#credentials h1{font-size:26px}
+}
+/* Adapted from waldbach/liquid-glass-css (MIT, see assets/LIQUID-GLASS-LICENSE.txt).
+   Three masked layers for the seal, a lighter surface on scrolling controls. */
+.seal{display:grid;place-items:center;position:relative;width:76px;height:76px;border-radius:50%;background:linear-gradient(145deg,#fff3,#ffffff08);box-shadow:inset 1px 1px 2px #fffa,inset -1px -1px 2px #fff6,0 6px 16px #04245230}
+.seal i{position:absolute;inset:1px;border-radius:50%;background:#ffffff12;mask-image:radial-gradient(circle,transparent 70%,black 71%);-webkit-backdrop-filter:blur(4px) saturate(180%);backdrop-filter:blur(4px) saturate(180%)}
+.seal i:nth-child(2){inset:3px;backdrop-filter:blur(9px) saturate(220%)}
+.seal i:nth-child(3){inset:5px;backdrop-filter:blur(2px) saturate(150%)}
+.identity{gap:16px}
+.campus{background-image:url(assets/facade.svg),radial-gradient(ellipse at 9% 9%,#2466b5,transparent 60%);background-size:100% auto,cover}
+@media(min-aspect-ratio:8/5){.campus{background-size:auto 50vh,cover}}
+@media(max-width:760px){.campus{background-size:165px auto,cover;background-position:right -39px bottom -14px,center}.seal{width:52px;height:52px}.identity img{width:33px;height:33px}}
+@supports ((backdrop-filter:blur(8px)) or (-webkit-backdrop-filter:blur(8px))){
+ html:not(.contrast) :is(#dock,#modal,.search,.bell,.group-choose){background-color:rgba(255,255,255,.86);-webkit-backdrop-filter:blur(18px) saturate(150%);backdrop-filter:blur(18px) saturate(150%);box-shadow:inset 0 1px 1px #fff,0 4px 16px #10325a0b}
+ html:not(.contrast) #modal{background-color:#f8fbfffa;border-radius:18px}
+ html:not(.contrast) .welcome .btn{background:#ffffff26;box-shadow:inset 0 1px 1px #fffa,inset 0 -1px 1px #fff6;color:white;border:1px solid #fff5}
+ html:not(.contrast) .welcome .btn:hover{background:#ffffff40}
+}
+@keyframes enterPortal{from{transform:translateY(9px);opacity:0}to{transform:none;opacity:1}}
+@keyframes revealSeal{from{transform:scale(.88) rotate(-6deg);opacity:0}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:no-preference){
+ .seal,#preview .monogram{animation:revealSeal .42s cubic-bezier(.2,.8,.25,1)}
+ #credentials,.campus h2{animation:enterPortal .36s cubic-bezier(.2,.8,.25,1) both}
+ .campus h2{animation-delay:80ms}
+ button:is(.navitem,.ib,.btn,.group-choose),#choices button{transition:background-color .18s,color .18s,box-shadow .22s,transform .2s cubic-bezier(.2,.85,.25,1)}
+ body button:is(.navitem,.ib,.btn,.group-choose):active,#choices button:active{transform:scale(.97)}
+ .navitem svg{transition:transform .22s}
+ .navitem:hover svg{transform:translateY(-2px)}
+ #choices button:hover{transform:scale(1.06)}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+.profile small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.settings .pref span,.person>div{min-width:0;overflow-wrap:anywhere}
+#credentials [hidden]{display:none!important}
+@media(max-height:600px) and (min-width:761px){.campus h2{margin-top:24px}.campus{background-size:auto 38vh,cover}}

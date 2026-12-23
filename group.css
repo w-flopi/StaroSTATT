@@ -88,10 +88,10 @@
   width: 36px;
   height: 36px;
   font-size: 12px;
-  background: #e3f3e7;
-  color: #1c624d;
+  background: #e2eaf4;
+  color: #183966;
 }
-.gr-row:nth-child(4n+2) .gr-initials { background: #dbf5f0; color: #1c7569; }
+.gr-row:nth-child(4n+2) .gr-initials { background: #d9e6f7; color: #17427a; }
 .gr-row:nth-child(4n+3) .gr-initials { background: #ffecdf; color: #a35226; }
 .gr-row:nth-child(4n+4) .gr-initials { background: #e4edff; color: #345caa; }
 .gr-rate { font-size: 13px; font-weight: 600; }
