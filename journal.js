@@ -78,7 +78,7 @@
     // Clearing the last mark of a past, removed lesson would otherwise also
     // remove the only way to navigate back to its undo action after reload.
     for (const entry of group.journalUndo || []) {
-      if (!entry.history || !entry.key.startsWith(date + '|')) continue;
+      if (!entry.wasArchived || !entry.history || !entry.key.startsWith(date + '|')) continue;
       const id = entry.key.split('|')[1];
       if (!lessons.some(l => l.id === id)) lessons.push({...entry.history, id, archived:true});
     }
@@ -334,6 +334,7 @@
         }
       } else {
         if (group.history[key]) entry.history = group.history[key];
+        if (lesson.archived) entry.wasArchived = true;
         delete group.marks[key];
         delete group.history[key];
       }

@@ -165,6 +165,10 @@ function nextClass(){
  }
  return null;
 }
+function rosterSize(day,id){
+ const g=group(), entries=g.marks[day+'|'+id]||{};
+ return g.students.filter(s=>!s.archivedFrom||day<s.archivedFrom||entries[s.id]).length;
+}
 function banner(){
  const next=nextClass(),g=group();
  if(!g.students.length&&!next)return '<div class="eyebrow">'+icon('users',18)+esc(g.name)+'</div><h2>Настройте группу</h2><p>Введите имена студентов или загрузите список из Excel.</p>'+action('go:group','Добавить студентов','btn primary')+' '+action('newlesson','Добавить пару','btn');
@@ -172,7 +176,7 @@ function banner(){
  const {l,day,live}=next;
  const when=live?'Идёт сейчас':day===date()?'Сегодня':day===shift(date(),1)?'Завтра':fmt(day,{weekday:'short',day:'numeric',month:'long'});
  const marked=Object.values(g.marks[day+'|'+l.id]||{}).filter(m=>m.status).length;
- return '<div class="eyebrow"><i></i>'+(live?when:'Ближайшая пара · '+when)+'</div><h2>'+esc(l.title)+'</h2><p><span>'+icon('clock-3',16)+esc(l.start)+'–'+esc(l.end)+'</span>'+(l.room?'<span>'+icon('map-pin',16)+'Ауд. '+esc(l.room)+'</span>':'')+'<span>'+icon('book-open',16)+esc(l.type)+'</span></p><div class="banner-actions">'+action('next:'+day+':'+l.id,'Открыть журнал'+icon('arrow-up-right',19),'btn primary')+(marked?'<small>Отмечено '+marked+' из '+g.students.length+'</small>':'')+'</div>';
+ return '<div class="eyebrow"><i></i>'+(live?when:'Ближайшая пара · '+when)+'</div><h2>'+esc(l.title)+'</h2><p><span>'+icon('clock-3',16)+esc(l.start)+'–'+esc(l.end)+'</span>'+(l.room?'<span>'+icon('map-pin',16)+'Ауд. '+esc(l.room)+'</span>':'')+'<span>'+icon('book-open',16)+esc(l.type)+'</span></p><div class="banner-actions">'+action('next:'+day+':'+l.id,'Открыть журнал'+icon('arrow-up-right',19),'btn primary')+(marked?'<small>Отмечено '+marked+' из '+rosterSize(day,l.id)+'</small>':'')+'</div>';
 }
 function home(){
  root.innerHTML='<section class="welcome"><div class="welcome-copy">'+banner()+'</div></section>'+
@@ -209,7 +213,7 @@ function lessonRows(){
  const live=current===date()&&l.start<=time&&time<l.end;
  const [i,c]=/математ|алгебр|анализ/i.test(l.title)?['calculator','sage']:/программ|информ|разработ/i.test(l.title)?['code-xml','blue']:/язык|англ/i.test(l.title)?['languages','orange']:/физик|хими/i.test(l.title)?['atom','green']:['book-open','sage'];
  const marks=Object.values(group().marks[current+'|'+l.id]||{}).filter(m=>m.status).length;
- return '<div class="lesson">'+action('journal:'+l.id,'<span class="time"><b>'+l.start+'</b><small>'+l.end+'</small></span><span class="subject-icon '+c+'">'+icon(i,23)+'</span><span class="lesson-info"><b>'+esc(l.title)+'</b><small>'+esc(l.type)+(l.room?' · Ауд. '+esc(l.room):'')+(l.archived?' · Архив':'')+'</small></span>'+(live?'<em class="live">Сейчас</em>':marks?'<em class="marked">'+marks+'/'+group().students.length+'</em>':'')+icon('chevron-right',17),'lesson-link','title="Открыть журнал"')+(page==='schedule'&&!l.archived?ib('editlesson:'+l.id,'pencil','Изменить пару'):'')+'</div>'
+ return '<div class="lesson">'+action('journal:'+l.id,'<span class="time"><b>'+l.start+'</b><small>'+l.end+'</small></span><span class="subject-icon '+c+'">'+icon(i,23)+'</span><span class="lesson-info"><b>'+esc(l.title)+'</b><small>'+esc(l.type)+(l.room?' · Ауд. '+esc(l.room):'')+(l.archived?' · Архив':'')+'</small></span>'+(live?'<em class="live">Сейчас</em>':marks?'<em class="marked">'+marks+'/'+rosterSize(current,l.id)+'</em>':'')+icon('chevron-right',17),'lesson-link','title="Открыть журнал"')+(page==='schedule'&&!l.archived?ib('editlesson:'+l.id,'pencil','Изменить пару'):'')+'</div>'
  }).join('')+'</div>';
 }
 function schedule(){renderCalendar(root,current)}
