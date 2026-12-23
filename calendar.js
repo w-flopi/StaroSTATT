@@ -115,14 +115,14 @@
     '<small>' + countLabel(entries.length) + '</small></div>' +
     (entries.map(item => lesson(current, item)).join('') ||
      '<div class="cal-empty">' + icon('calendar-off', 22) + '<span>На этот день пар нет</span></div>') +
-    exceptions(current) + '</section>';
+    exceptions(current) + nav('newlesson:'+current,icon('plus',17)+'Добавить пару на '+esc(shortDate(current)),'cal-new') + '</section>';
   };
   const weeklyAgenda = () => '<div class="cal-week">' + week.map(day => {
    const entries = list(day);
    return '<section class="cal-week-section' + dateClass(day) + '" aria-label="' + esc(dateLabel(day)) + '">' +
     dateButton(day, '<strong>' + esc(dateLabel(day).split(',')[0]) + '</strong><small>' + esc(shortDate(day)) + '</small>', 'cal-week-date') +
     '<div class="cal-week-entries">' + (entries.map(item => lesson(day, item)).join('') ||
-     '<p class="cal-no-pairs">Пар нет</p>') + '</div></section>';
+     '<p class="cal-no-pairs">Пар нет</p>') + (valid(day)?nav('newlesson:'+day,icon('plus',16)+'Добавить пару','cal-new','aria-label="Добавить пару на '+esc(shortDate(day))+'"'):'') + '</div></section>';
   }).join('') + '</div>';
   const monthGrid = () => {
    const first = current.slice(0, 7) + '-01';

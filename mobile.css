@@ -1,0 +1,84 @@
+.jr-progress{display:none}
+.gr-map,.gr-columns{display:grid;min-width:0;gap:12px}
+.gr-columns{grid-template-columns:repeat(2,minmax(0,1fr))}
+.gr-map select,.gr-map input,.gr-map label{min-width:0;max-width:100%;text-overflow:ellipsis}
+.gr-preview{font-weight:600;color:var(--accent)}
+.gr-skip,.gr-repeated{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.gr-repeated summary{cursor:pointer;padding:6px 0}
+.gr-skip:empty{display:none}
+.cal-new{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--accent);border:1px dashed var(--line);border-radius:14px;min-height:44px;width:100%;font-size:14px}
+.cal-agenda .cal-new{margin-top:12px}
+.cal-week .cal-new{border:none;justify-content:flex-start;padding:0 8px}
+.slots{display:flex;overflow-x:auto;gap:8px;padding:4px 2px;scrollbar-width:thin}
+.slots button{white-space:nowrap;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:14px;font-size:13px;font-variant-numeric:tabular-nums}
+.slots button.busy{color:var(--muted);border-style:dashed}
+.slots button.busy:before{content:'• ';color:#ffb579}
+.slots button[aria-pressed=true]{color:var(--ink);background:var(--soft);border:1px solid var(--accent)}
+#overlap{color:#ffcc8c;font-size:14px}
+#modal:has(.slots) .pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+#modal:has(.slots) select{max-width:100%;text-overflow:ellipsis}
+@media(max-width:700px){
+ .gr-dialog:has(.gr-map),#modal:has(.slots){width:100%;max-width:100%;margin:auto 0 0;border-radius:24px 24px 0 0;max-height:94dvh;overscroll-behavior:contain}
+ #modal:has(.slots){padding:18px 16px 0}
+ #modal:has(.slots) input,#modal:has(.slots) select,.gr-form :is(textarea,input,select),.jr-page :is(select,input,textarea){font-size:16px;min-height:44px;min-width:0}
+ #modal .pair input{padding:10px 8px;max-width:100%;box-sizing:border-box}
+ .gr-form:has(.gr-map){padding:16px 16px 0}
+ .gr-columns{align-items:end}
+ #modal:has(.slots) footer,.gr-form:has(.gr-map) .gr-bottom{position:sticky;bottom:0;z-index:3;display:flex;gap:8px;background:var(--surface);padding:12px 16px calc(12px + env(safe-area-inset-bottom));margin:0 -16px;border-top:1px solid var(--line)}
+ #modal:has(.slots) footer .btn,.gr-bottom .btn{min-height:46px;padding-inline:12px}
+ #modal:has(.slots) footer .primary,.gr-bottom .primary{flex:1}
+ #modal:has(.slots),.gr-dialog{scroll-padding-bottom:90px}
+ .jr-progress{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;background:#26282bf7;border-bottom:1px solid var(--line);border-radius:18px 18px 0 0;padding:4px var(--jr-pad);gap:8px}
+ .jr-progress button{min-height:44px;color:var(--accent);font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px}
+ .jr-summary .jr-undo,.jr-page .jr-jump,.jr-roll-keys{display:none}
+ .jr-title h2{display:none}
+ .jr-summary .jr-actions{width:auto;flex:0 1 auto}
+ .jr-board .jr-summary{display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:12px}
+ .jr-summary .jr-count{font-size:13px}
+ .jr-board .jr-commands{scroll-margin-top:64px;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+ .jr-page .jr-commands .btn{min-height:44px;padding-inline:6px;gap:4px;line-height:1.15}
+ .jr-page .jr-commands .btn svg{flex-shrink:0}
+ .jr-page .jr-icon,.jr-stepper button{width:44px;height:44px}
+ .jr-page .jr-row,.jr-page .jr-roll-card{grid-template-columns:minmax(0,1fr) auto;gap:10px;scroll-margin-block:65px 110px}
+ .jr-page .jr-student{grid-column:1/-1;grid-row:1}
+ .jr-page .jr-student strong{font-size:16px}
+ .jr-page .jr-note{grid-row:1;grid-column:2;justify-self:end;margin:0}
+ .jr-page .jr-student{padding-right:46px}
+ .jr-page .jr-choices{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;grid-row:2;grid-column:1/-1}
+ .jr-page .jr-option{min-height:52px;font-size:11px;gap:4px;flex-direction:column;padding:4px 0;min-width:0}
+ .jr-page .jr-option svg{width:18px;height:18px}
+ .jr-page .jr-stepper{grid-row:3;grid-column:1/-1;justify-self:end;margin:0;overflow:visible}
+ .jr-page .jr-stepper:before{content:'Ответы';position:absolute;inset:auto calc(100% + 10px) auto auto;font-size:13px}
+ .jr-page .jr-stepper button{border-radius:12px}
+ .jr-roll .jr-choices{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .jr-roll .jr-option{font-size:14px;min-height:56px;flex-direction:row}
+ .jr-roll .jr-option:last-child{grid-column:1/-1}
+ .jr-roll .jr-option:last-child span{font-size:0}
+ .jr-roll .jr-option:last-child span:after{font-size:14px;content:'Уважительная причина'}
+ .jr-roll-card .jr-student{min-height:68px}
+ .jr-roll .jr-student strong{font-size:18px}
+ .jr-roll-card h2{font-size:18px}
+ .jr-tools .jr-search input{padding-left:32px}
+ .jr-tools .jr-filter{font-size:14px}
+ .jr-page button,.slots button{touch-action:manipulation}
+}
+@media(max-width:365px){.jr-page .jr-option{font-size:10px}.jr-roll .jr-option{font-size:13px}.jr-summary .jr-count{font-size:12px}.jr-summary .jr-actions .btn{font-size:12px}.jr-commands svg{display:none}}
+#modal .another{display:flex;align-items:center;gap:10px;font-size:14px;min-height:44px}
+#modal .another input{min-height:20px;flex-shrink:0}
+.jr-roll-card .jr-return{grid-column:1/-1}
+.slots{position:relative}
+@media(max-width:700px){
+ .jr-roll .jr-stepper{position:relative}
+ #modal:has(.slots) footer{flex-wrap:wrap}
+ .jr-progress button:disabled{opacity:.72}
+ .jr-row:last-child{padding-bottom:20px}
+}
+
+:is(.week,.cal-weekstrip,.cal-month-grid,.tabs,.jr-choices,#choices):has(>.moving-glass){position:relative;isolation:isolate;overflow:clip}
+.moving-glass{position:absolute;pointer-events:none;z-index:5;box-sizing:border-box;transform-origin:top left;background:linear-gradient(115deg,#749dc860 25%,#e0f6ff99 48%,#8caedb55 70%) 0 50% / 240% 100%;box-shadow:inset 0 0 0 1px #ffffff78,inset 0 2px 6px #ffffff55,inset 0 -3px 6px #32679545}
+@media(prefers-reduced-motion:no-preference){
+ html:not(.still) .receiving-glass{animation:glass-arrive .36s ease-out}
+ html:not(.still) :is(a[href],summary,label:has(input[type=checkbox]),[role=button]){transition:filter .2s,scale .2s}
+ html:not(.still) :is(a[href],summary,label:has(input[type=checkbox]),[role=button]):active{filter:brightness(1.15);scale:.98}
+}
+@keyframes glass-arrive{from{background-color:#8997aa20;box-shadow:none}to{}}

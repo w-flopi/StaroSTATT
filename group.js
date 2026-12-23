@@ -13,31 +13,123 @@
   };
   const attended = new Set(['present', 'late', 'early']);
 
-  function namesFromSheet(rows) {
-    // Accept a single name column or three named columns, in any order.
-    let columns, start = 0;
-    for (let i = 0; i < Math.min(rows.length, 20); i++) {
-      const row = rows[i].map(value => key(value).replace(/[\s._-]/g, ''));
-      const column = regex => row.findIndex(value => regex.test(value));
-      const full = column(/^(фио(студента|учащегося|обучающегося)?|фамилияимя(отчество)?|студенты?|students?|fullname|studentname)$/);
-      const surname = column(/^(фамилия|surname|lastname)$/);
-      const first = column(/^(имя|firstname|givenname)$/);
-      const middle = column(/^(отчество|patronymic|middlename)$/);
-      if (first >= 0 && surname >= 0) columns = [surname, first, middle].filter(index => index >= 0);
-      else if (full >= 0) columns = [full];
-      if (columns) { start = i + 1; break; }
+  // Preserve row and column coordinates, including blank leading rows.
+  function detect(rows) {
+    const scores=[];
+    for (let i=0;i<rows.length;i++){
+      const values=rows[i].map(v=>key(v).replace(/[^a-zа-яё]/gu,''));
+      const find=re=>values.findIndex(v=>re.test(v));
+      const surname=find(/^(фамилия(студента)?|lastname|surname)$/);
+      const first=find(/^(имя|firstname|givenname)$/);
+      const middle=find(/^(отчество.*|middlename|patronymic)$/);
+      const full=find(/^(фио.*|фамилияимя.*|студент(ы)?|обучающийся|fullname|studentname|students?)$/);
+      if(surname>=0&&first>=0)return {cols:[surname,first,middle],start:i+1};
+      if(full>=0)return {cols:[full,-1,-1],start:i+1};
+      rows[i].forEach((v,c)=>{
+        if(isPerson(clean(v)))scores[c]=(scores[c]||0)+(clean(v).includes(' ')?4:1);
+      });
     }
-    if (!columns) {
-      // Prefer repeated multiword names over a serial number or group identifier.
-      const scores = [];
-      rows.forEach(row => row.forEach((value,i) => {
-        const name = clean(value);
-        if (valid(name) && !/\d/.test(name)) scores[i] = (scores[i] || 0) + (name.includes(' ') ? 3 : 1);
-      }));
-      if (!scores.length) return [];
-      columns = [scores.indexOf(Math.max(...Array.from(scores, value => value || 0)))];
+    const best=scores.length?scores.indexOf(Math.max(...Array.from(scores,v=>v||0))):0;
+    const start=rows.findIndex(row=>isPerson(clean(row[best])));
+    return {cols:[best,-1,-1],start:Math.max(0,start)};
+  }
+  const isPerson=name=>valid(name)&&!/[0-9;<>]/.test(name)&&
+    !/^(?:всего|итого|подпись|куратор|староста|список|преподаватель|фио|фамилия|группа|номер|дата|студенты|№)(?:\s|$)/iu.test(name);
+
+  function spreadsheet(form,field,error,submit,collect){
+    const picker=form.querySelector('[type=file]'),upload=form.querySelector('.gr-import');
+    const config=form.querySelector('.gr-map');
+    let original='',rows=[],book,dirty=false;
+    field.oninput=()=>{dirty=true;collect()};
+    function map(){
+      const start=config.querySelector('[data-start]');
+      const cols=Array.from(config.querySelectorAll('[data-col]'),sel=>Number(sel.value)).filter(n=>n>=0);
+      if(!start.checkValidity()||new Set(cols).size!==cols.length){
+        error.textContent='Проверьте номер строки и выберите разные столбцы.';
+        submit.disabled=true;return;
+      }
+      const result=[],skipped=[];
+      rows.forEach((row,i)=>{
+        if(i<Number(start.value)-1)return;
+        const name=clean(cols.map(c=>row[c]||'').join(' '));
+        if(!name)return;
+        if(!isPerson(name)){skipped.push(i+1);return}
+        result.push(name);
+      });
+      field.value=[original,...result].filter(Boolean).join('\n');
+      dirty=false;error.textContent='';
+      config.querySelector('.gr-skip').textContent=skipped.length?'Проверьте пропущенные строки — '+skipped.slice(0,12).join(', ')+(skipped.length>12?'…':''):'';
+      collect();
+      if(!result.length)error.textContent='Нет имён в выбранных столбцах. Измените настройки или вставьте список вручную.';
     }
-    return rows.slice(start).map(row => clean(columns.map(i => row[i]).join(' '))).filter(valid);
+    function selectSheet(index){
+      const sheet=book.Sheets[book.SheetNames[index]];
+      const target=config.querySelector('.gr-columns');
+      target.replaceChildren();
+      form.querySelector('.gr-preview').textContent='';form.querySelector('.gr-repeated').hidden=true;
+      field.value=original;error.textContent='';submit.disabled=true;
+      config.querySelector('.gr-skip').textContent='';
+      if(!sheet?.['!ref']){error.textContent='Лист пуст. Выберите другой лист.';return}
+      const range=XLSX.utils.decode_range(sheet['!ref']);
+      if(range.e.r>=10000||range.e.c>=256||sheet['!fullref']){
+        error.textContent='Сохраните список отдельно, до 10 000 строк и 256 столбцов.';return
+      }
+      range.s={r:0,c:0};
+      rows=XLSX.utils.sheet_to_json(sheet,{range,header:1,blankrows:true,defval:'',raw:false});
+      const {cols,start}=detect(rows);
+      const addSelect=(label,selected,optional)=>{
+        const wrap=document.createElement('label'),sel=document.createElement('select');
+        sel.dataset.col='';wrap.textContent=label;
+        if(optional)sel.add(new Option('Не нужен','-1'));
+        for(let c=0;c<=range.e.c;c++){
+          const example=clean(rows[start-1]?.[c]||rows[start]?.[c]||rows.find(row=>row[c])?.[c]);
+          sel.add(new Option(XLSX.utils.encode_col(c)+(example?' · '+example.slice(0,30):''),String(c)));
+        }
+        sel.value=String(selected);wrap.append(sel);target.append(wrap)
+      };
+      addSelect('ФИО или фамилия',cols[0],false);
+      addSelect('Имя',cols[1],true);addSelect('Отчество',cols[2],true);
+      target.insertAdjacentHTML('beforeend','<label>Первая строка с именами<input data-start inputmode="numeric" type="number" min="1" max="'+rows.length+'" value="'+Math.min(start+1,rows.length)+'" required></label>');
+      map();
+    }
+    config.onchange=e=>{
+      if(dirty&&!window.confirm('Заново собрать список из таблицы? Ручные исправления в предпросмотре будут потеряны.')){
+        e.target.value=e.target.dataset.previous;return
+      }
+      e.target.dataset.previous=e.target.value;
+      if(e.target.matches('[data-sheet]'))selectSheet(+e.target.value);else map()
+    };
+    config.addEventListener('focusin',e=>{e.target.dataset.previous=e.target.value});
+    upload.onclick=()=>picker.click();
+    picker.onchange=async()=>{
+      const file=picker.files[0];if(!file)return;picker.value='';
+      if(!window.XLSX){error.textContent='Excel недоступен. Вставьте список вручную.';return}
+      if(file.size>8*1024*1024){error.textContent='Выберите таблицу до 8 МБ.';return}
+      if(!config.hidden&&!window.confirm('Заменить текущий предпросмотр другой таблицей?'))return;
+      if(config.hidden)original=field.value.trim();
+      upload.disabled=submit.disabled=field.disabled=true;
+      config.hidden=true;upload.textContent='Читаем таблицу…';
+      try{
+        book=XLSX.read(await file.arrayBuffer(),{type:'array',sheetRows:10001,cellHTML:false,cellFormula:false});
+        const list=config.querySelector('[data-sheet]');
+        list.replaceChildren();
+        book.SheetNames.forEach((name,i)=>list.add(new Option(name,String(i))));
+        const populated=book.SheetNames.findIndex(name=>book.Sheets[name]?.['!ref']);
+        const named=book.SheetNames.findIndex(name=>{
+          const sheet=book.Sheets[name];
+          if(!sheet?.['!ref'])return false;
+          const header=XLSX.utils.sheet_to_json(sheet,{header:1,range:'A1:AZ30',raw:false});
+          return header.some(row=>row.some(v=>/^(фио|фамилия|fullname|surname)/i.test(clean(v).replace(/[. ]/g,''))));
+        });
+        const index=Math.max(0,named<0?populated:named);
+        list.value=String(index);config.hidden=false;selectSheet(index);
+      }catch{
+        config.hidden=true;field.value=original;collect();
+        error.textContent='Не удалось прочитать файл. Выберите XLSX или XLS без пароля.';
+      }finally{
+        upload.disabled=field.disabled=false;upload.textContent='Выбрать другой файл';
+      }
+    };
   }
 
   window.renderGroup = function (root) {
@@ -168,11 +260,12 @@
       dialog.innerHTML = `<form class="gr-form">
         <div class="gr-title"><h2 id="gr-caption">${title}</h2>${tool('close','x','Закрыть')}</div>
         ${remove ? `<p><b>${esc(student.name)}</b> будет удалён из списка группы вместе со всеми отметками и заметками. Восстановить их не получится.</p>` :
-          bulk ? `<p>Вставьте имена по одному в строке или выберите таблицу Excel. Список с первого листа можно проверить и исправить перед добавлением.</p>
+          bulk ? `<p>Выберите Excel или вставьте по одному имени на строку. Проверьте список перед добавлением.</p>
             <button type="button" class="btn gr-import">${icon('file-up',18)}Выбрать файл Excel</button>
             <input type="file" accept=".xlsx,.xls" hidden>
-            <label>Список студентов<textarea name="value" rows="6" placeholder="Иванова Анна&#10;Петров Алексей" autofocus></textarea></label>
-            <div class="gr-preview" role="status"></div>` :
+            <div class="gr-map" hidden><label>Лист Excel<select data-sheet></select></label><div class="gr-columns"></div><small class="gr-skip"></small></div>
+            <label>Список студентов<textarea name="value" rows="6" placeholder="Иванова Анна&#10;Петров Алексей"></textarea></label>
+            <div class="gr-preview" role="status"></div><details class="gr-repeated" hidden><summary>Посмотреть повторы</summary><p></p></details>` :
           `<label>${rename ? 'Группа' : 'Фамилия и имя'}<input name="value" maxlength="${rename ? 60 : 120}" required autocomplete="off" placeholder="${rename ? 'ИВТ-21' : 'Иванова Анна'}" autofocus></label>`}
         <div class="gr-error" role="alert"></div>
         <div class="gr-bottom">
@@ -191,11 +284,11 @@
 
       function collect() {
         const seen = new Set(g.students.map(s => key(s.name)));
-        const names = [], lines = field.value.split(/[\r\n]+/).map(line => clean(line.replace(/^\s*\d+[.)\s]+/, ''))).filter(Boolean);
+        const repeated = [], names = [], lines = field.value.split(/[\r\n]+/).map(line => clean(line.replace(/^\s*\d+[.)\s]+/, ''))).filter(Boolean);
         let invalid = 0;
         for (const name of lines) {
           if (!valid(name)) { invalid++; continue; }
-          if (seen.has(key(name))) continue;
+          if (seen.has(key(name))) {repeated.push(name);continue;}
           seen.add(key(name));
           names.push(name);
         }
@@ -205,37 +298,17 @@
           duplicates && `Повторов пропущено — ${duplicates}`,
           invalid && `Некорректных строк — ${invalid}`
         ].filter(Boolean).join(' · ');
+        const repeatedList=form.querySelector('.gr-repeated');
+        repeatedList.hidden=!repeated.length;
+        repeatedList.querySelector('p').textContent=repeated.join(' · ');
         submit.disabled = !names.length || invalid > 0;
+        submit.textContent=names.length?'Добавить · '+names.length:'Добавить';
         if (invalid) error.textContent = 'Проверьте строки списка. Укажите только имена до 120 символов.';
         return names;
       }
       if (bulk) {
-        const fileInput = form.querySelector('[type=file]');
-        const upload = form.querySelector('.gr-import');
-        field.oninput = collect;
+        spreadsheet(form,field,error,submit,collect);
         collect();
-        upload.onclick = () => fileInput.click();
-        fileInput.onchange = async () => {
-          const file = fileInput.files[0];
-          if (!file) return;
-          fileInput.value = '';
-          if (!window.XLSX) { error.textContent = 'Чтение Excel недоступно. Вставьте список из таблицы вручную.'; return; }
-          upload.disabled = submit.disabled = field.disabled = true;
-          error.textContent = '';
-          try {
-            const book = window.XLSX.read(await file.arrayBuffer(), { type: 'array', sheets: 0 });
-            const sheet = book.Sheets[book.SheetNames[0]];
-            const rows = window.XLSX.utils.sheet_to_json(sheet, {header: 1, blankrows: false, defval: '', raw: false});
-            const names = namesFromSheet(rows);
-            if (!names.length) throw new Error();
-            field.value = [field.value, ...names].filter(Boolean).join('\n');
-          } catch {
-            error.textContent = 'Не удалось найти имена на первом листе. Проверьте столбец «ФИО» или вставьте список вручную.';
-          } finally {
-            upload.disabled = field.disabled = false;
-            collect();
-          }
-        };
       }
       form.onsubmit = event => {
         event.preventDefault();
@@ -268,6 +341,7 @@
       };
       dialog.showModal();
       if (field && field.value) field.select();
+      if(bulk)dialog.scrollTop=0;
     }
 
     find.oninput = draw;

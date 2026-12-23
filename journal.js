@@ -21,7 +21,9 @@
     const group = api.group(), students = group.students;
     date = date || api.date();
     const lessons = api.lessons(date);
-    const lesson = lessons.find(l => l.id === lessonId) || lessons[0];
+    const now = new Date().toTimeString().slice(0,5);
+    const lesson = lessons.find(l => l.id === lessonId) ||
+      (date === api.date() && lessons.find(l => !l.archived && l.end > now)) || lessons[0];
     const weekday = new Date(date + 'T12:00:00Z').toLocaleDateString('ru', {weekday:'long',timeZone:'UTC'});
     const today = date === api.date();
     const page = document.createElement('div');
@@ -70,7 +72,9 @@
         <p>${!lesson ? 'Выберите другую дату или добавьте занятие в расписание.' : 'Добавьте студентов в группу, чтобы отмечать посещаемость.'}</p>
         <button type="button" class="btn primary">${!lesson ? 'Открыть расписание' : 'Открыть группу'}</button>
       </div>`;
-      board.querySelector('button').onclick = () => go(!lesson ? 'schedule':'group', date);
+      const start=board.querySelector('button');
+      if(!lesson){start.dataset.action='newlesson';start.textContent='Добавить пару'}
+      else start.onclick=()=>go('group',date);
       return;
     }
     const key = date + '|' + lesson.id;
@@ -81,6 +85,10 @@
     const initials = s => esc(s.trim().split(/\s+/).slice(0,2).map(p=>p.charAt(0)).join('').toLocaleUpperCase('ru'));
 
     board.innerHTML = `
+      <div class="jr-progress">
+        <button type="button" class="jr-progress-jump"></button>
+        <button type="button" class="jr-progress-undo">${icon('undo-2',17)} Отменить</button>
+      </div>
       <div class="jr-summary">
         <div class="jr-title">
           <h2>Посещаемость</h2>
@@ -208,7 +216,13 @@
       $('.jr-count').textContent = 'Отмечено ' + (rows.length - stats['']) + ' из ' + rows.length;
       states.forEach(([s]) => $('.jr-meter .jr-'+s).style.width = 100 * stats[s] / rows.length + '%');
       $('.jr-undo').disabled = !undo.length;
-      $('.jr-all').disabled = stats.present === rows.length;
+      $('.jr-all').disabled = !stats[''];
+      $('.jr-all span').textContent=stats['']===rows.length?'Все были':'Остальные были';
+      $('.jr-progress-jump').textContent=stats['']?'Без отметки · '+stats['']+' →':'Готово · '+rows.length+' из '+rows.length;
+      $('.jr-progress-jump').disabled=!stats[''];
+      $('.jr-progress-undo').disabled=!undo.length;
+      $('.jr-roll-toggle span').textContent=rollActive?'К списку':'Перекличка';
+
       $('.jr-jump').disabled = !stats[''];
       $('.jr-tools').hidden = rollActive;
       list.hidden = rollActive;
@@ -261,6 +275,7 @@
     function markAll(status, scope) {
       const changes = bulkChanges(status, scope);
       commit(changes);
+      if (rollActive && !rows.some((_,i)=>!record(i).status))moveRoll(rows.length);
       if (changes.length) toast('Отмечено студентов — ' + changes.length);
     }
     const bulkStatus = confirm.querySelector('[name=status]');
@@ -280,10 +295,11 @@
     }
     $('.jr-bulk').onclick = () => openBulk();
     $('.jr-all').onclick = () => {
-      if (rows.some((_,i) => record(i).status && record(i).status !== 'present')) {
-        openBulk(rows.some((_,i) => !record(i).status) ? 'empty' : 'all');
-      } else markAll('present', 'empty');
+      markAll('present','empty');
+
     };
+    $('.jr-progress-jump').onclick=()=>$('.jr-jump').click();
+    $('.jr-progress-undo').onclick=()=>$('.jr-undo').click();
     bulkScope.onchange = bulkStatus.onchange = updateBulk;
     confirm.querySelector('form').onsubmit = e => {
       e.preventDefault();
@@ -306,6 +322,8 @@
     };
     page.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
     function renderRoll(focusCard = false) {
+      const missing=rows.findIndex((_,i)=>!record(i).status);
+      if(rollIndex===rows.length && missing>=0)rollIndex=missing;
       const complete = rollIndex === rows.length;
       const student = students[rollIndex];
       $('.jr-roll-position').textContent = complete ? 'Перекличка' : 'Студент ' + (rollIndex + 1) + ' из ' + rows.length;
@@ -315,12 +333,17 @@
       const focusedButton = rollCard.contains(document.activeElement) && document.activeElement;
       const action = focusedButton && [...focusedButton.attributes].find(attribute => attribute.name.startsWith('data-'));
       if (rollCard.dataset.index !== String(rollIndex)) {
+        if (rollCard.dataset.index !== undefined && !document.documentElement.classList.contains('still') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          rollCard.getAnimations().forEach(a=>a.cancel());
+          rollCard.animate([{opacity:.55,transform:'scale(.98)'},{opacity:1,transform:'none'}],{duration:225,easing:'ease-out'});
+        }
         rollCard.dataset.index = rollIndex;
         rollCard.innerHTML = complete
-          ? '<h2>Перекличка завершена</h2>'
+          ? '<h2>Перекличка завершена</h2><button class="btn jr-return" type="button">Проверить список</button>'
           : studentCard(student);
       }
       if (!complete) syncRow(rollIndex, rollCard);
+      else rollCard.querySelector('.jr-return').onclick=()=>$('.jr-roll-toggle').click();
       if (focusCard) {
         const target = action && !complete && rollCard.querySelector(
           action.value ? `[${action.name}="${action.value}"]` : `[${action.name}]`
@@ -335,9 +358,15 @@
     }
     $('.jr-roll-toggle').onclick = () => {
       rollActive = !rollActive;
-      if (rollActive) rollIndex = Math.max(0, rows.findIndex((_,i) => !record(i).status));
+      if (rollActive) {
+        const first=rows.findIndex((_,i)=>!record(i).status);
+        rollIndex=first<0?rows.length:first;
+      }
       refresh();
-      if (rollActive) renderRoll(true);
+      if (rollActive) {
+        renderRoll(true);
+        if(matchMedia('(max-width: 700px)').matches) $('.jr-commands').scrollIntoView({block:'start'});
+      }
     };
     $('.jr-jump').onclick = () => {
       const start = rollActive ? rollIndex : jumpIndex;
@@ -350,7 +379,8 @@
         q.value = '';
         filter.value = 'all';
         refresh();
-        rows[next].querySelector('[data-status]').focus();
+        rows[next].querySelector('[data-status]').focus({preventScroll:true});
+        rows[next].scrollIntoView({block:'center'});
       }
     };
     roll.querySelectorAll('[data-roll]').forEach(button => {
@@ -362,7 +392,10 @@
         const next = !advance && previous === status ? '' : status;
         commit([[i, {status:next, minutes:undefined}]]);
       }
-      if (advance) moveRoll(i + 1);
+      if (advance) {
+        const next=rows.findIndex((_,n)=>n>i&&!record(n).status);
+        moveRoll(next<0?rows.length:next);
+      }
     }
     function openDetails(i, mark) {
       const form = noteDialog.querySelector('form');

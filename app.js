@@ -229,6 +229,7 @@ function notes(){root.innerHTML='<section class="panel pad all-notes">'+head('З
 function help(){
  root.innerHTML='<section class="panel pad help">'+head('Как пользоваться StaroSTATT')+[
  ['Как начать со своей группой?','В разделе «Группа» добавьте студентов списком или из Excel. Затем добавьте пары в расписание.'],
+ ['Как загрузить студентов из Excel?','В разделе «Группа» выберите «Импорт списка». Укажите лист, первую строку с именами и столбец ФИО или отдельные столбцы фамилии, имени и отчества. Проверьте повторы. Для полных тёзок укажите отличительный признак вручную.'],
  ['Как задать расписание?','Выберите день в расписании и нажмите «Добавить пару». Можно создать разовую пару или повторять её еженедельно, по чётным либо нечётным неделям. Нажмите на тип недели под списком, если в вашем вузе другая чётность.'],
  ['Как отмечать посещаемость?','Откройте нужную пару. Поставьте отметки студентам по одному или всем сразу и исправьте исключения. Изменения сохраняются автоматически. В отчёты попадут только выставленные отметки.'],
  ['Как передать отчёт куратору?','В отчётах выберите период и предмет. Скачайте таблицу Excel или CSV или выберите сохранение в PDF в окне печати.'],
@@ -248,11 +249,11 @@ function show(title,body,submit,button='Сохранить',extra=''){
  modal.innerHTML='<div class="section-title"><h2 id="modal-heading">'+title+'</h2>'+ib('close','x','Закрыть')+'</div>'+(submit?'<form>'+body+'<span class="error" role="alert"></span><footer>'+extra+action('close','Отмена')+'<button class="btn primary">'+button+'</button></footer></form>':body);
  if(submit)modal.querySelector('form').onsubmit=e=>{
  e.preventDefault();const obj=Object.fromEntries(new FormData(e.target));for(const k in obj)obj[k]=obj[k].trim();
- const err=submit(obj);if(err){modal.querySelector('.error').textContent=err;return}
+ const err=submit(obj);if(err){const warning=modal.querySelector('.error');warning.textContent=err;warning.scrollIntoView({block:'nearest'});return}
  modal.close()
  };
  if(!modal.open)modal.showModal();
- modal.querySelector('input:not([type=checkbox]),textarea')?.focus();
+ if(!(modal.querySelector('.slots')&&matchMedia('(max-width:700px)').matches))modal.querySelector('input:not([type=checkbox]),textarea')?.focus();
  if(motion())gsap.fromTo(modal,{opacity:0,y:9,scale:.98},{opacity:1,y:0,scale:1,duration:.22,clearProps:'transform,opacity',overwrite:true});
 }
 modal.onclick=e=>{if(e.target===modal&&!$('#credentials')?.inert){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}};
@@ -385,21 +386,79 @@ function reinstate(d,id){
   delete g.changes[key];g.exceptions=g.exceptions.filter(k=>k!==key)
  },'Восстановить')
 }
-function editLesson(id){
+function editLesson(id,day=current){
  const g=group(),l=g.lessons.find(l=>l.id===id);
  const types=['Лекция','Практика','Семинар','Лабораторная','Консультация','Экзамен'];
- show(l?'Изменить пару':'Добавить пару',input('Предмет','title',l?.title)+input('Преподаватель','teacher',l?.teacher,'text','maxlength="90"')+'<div class="pair">'+input('Дата','day',current,'date','required min="0001-01-01" max="9999-12-31"')+input('Аудитория','room',l?.room,'text','maxlength="30"')+'</div><div class="pair">'+input('Начало','start',l?.start||'09:00','time')+input('Конец','end',l?.end||'10:30','time')+'</div>'+select('Вид занятия','type',Object.fromEntries(types.map(v=>[v,v])),l?.type)+select('Повторять','parity',{once:'Только в эту дату',all:'Каждую неделю',odd:'По нечётным неделям',even:'По чётным неделям'},l&&!l.date?l.parity:'once')+(l&&!l.date?'<p class="fine">Изменения затронут всю серию. Уже заполненные занятия сохранятся в журнале.</p>':''),o=>{
+ const recent=[...new Map([...g.lessons].reverse().map(v=>[JSON.stringify([v.title,v.type,v.room,v.teacher]),v])).values()].slice(0,30);
+ const templates=!l&&recent.length?'<label>Заполнить из расписания<select id="reuse"><option value="">Новая пара</option>'+recent.map((v,i)=>'<option value="'+i+'">'+esc([v.title,v.type,v.room,v.teacher].filter(Boolean).join(' · '))+'</option>').join('')+'</select></label>':'';
+ const minutes=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
+ const clock=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+ const ranges=[...new Set([...g.lessons.map(v=>v.start+'–'+v.end),'09:00–10:30','10:45–12:15','13:00–14:30','14:45–16:15','16:30–18:00','18:15–19:45'])].sort();
+ const free=([a,b],d)=>!lessons(d).some(v=>v.id!==id&&v.start<b&&v.end>a);
+ const suggested=ranges.map(r=>r.split('–')).find(slot=>free(slot,day))||['09:00','10:30'];
+ const slots='<div class="slots" aria-label="Время пары">'+ranges.map(r=>'<button type="button" data-slot="'+r+'">'+r+'</button>').join('')+'</div>';
+ show(l?'Изменить пару':'Добавить пару',templates+input('Предмет','title',l?.title)+
+ '<div class="pair">'+input('Дата','day',day,'date','required min="0001-01-01" max="9999-12-31"')+input('Аудитория','room',l?.room,'text','maxlength="30"')+'</div>'+
+ slots+'<div class="pair">'+input('Начало','start',l?.start||suggested[0],'time')+input('Конец','end',l?.end||suggested[1],'time')+'</div><p id="overlap" role="status" hidden></p>'+
+ select('Вид занятия','type',Object.fromEntries(types.map(v=>[v,v])),l?.type)+
+ select('Повторять','parity',{once:'Только в эту дату',all:'Каждую неделю',odd:'По нечётным неделям',even:'По чётным неделям'},l&&!l.date?l.parity:'once')+
+ input('Преподаватель','teacher',l?.teacher,'text','maxlength="90"')+(!l?'<label class="inline another"><input type="checkbox" name="another">После сохранения добавить ещё пару</label>':'')+(l&&!l.date?'<p class="fine">Изменения затронут всю серию. Уже заполненные занятия сохранятся в журнале.</p>':''),o=>{
  if(!o.title)return 'Введите название предмета';
  if(o.start>=o.end)return 'Конец занятия должен быть позже начала';
  if(!['once','all',weekType(o.day)].includes(o.parity))return 'Выбранная дата не совпадает с чётностью недели';
+ const collision=lessons(o.day).find(v=>v.id!==id&&v.start===o.start&&v.end===o.end&&v.title.trim().toLowerCase()===o.title.toLowerCase()&&v.type===o.type&&v.room===o.room&&v.teacher===o.teacher);
+ if(collision)return 'Такая пара уже есть в этот день.';
+ const another=o.another;delete o.another;
  const newLesson={...o,id:l?.id||uid(),weekday:weekday(o.day),date:o.parity==='once'?o.day:''};delete newLesson.day;
  if(l){
    Object.assign(l,newLesson);
    const key=o.day+'|'+id;
    if(g.history[key])g.history[key]={title:o.title,type:o.type,start:o.start,end:o.end,room:o.room,teacher:o.teacher};
   }else g.lessons.push(newLesson);
- current=o.day;save();go('schedule',current);toast('Расписание сохранено')
+ current=o.day;save();
+ if(page==='journal')go('journal',current,newLesson.id);else go('schedule',current);
+ toast('Расписание сохранено');
+ if(another)queueMicrotask(()=>editLesson(undefined,current))
  },'Сохранить',delBtn('dellesson',id))
+ const form=modal.querySelector('form'),fields=form.elements;
+ modal.scrollTop=0;
+ const clashes=()=>{
+  const {start,end,day}=fields;
+  if(!day.value||!start.value||!end.value)return;
+  const items=lessons(day.value).filter(v=>v.id!==id);
+  const conflict=items.find(v=>v.start<end.value&&v.end>start.value);
+  const label=$('#overlap');
+  label.hidden=!conflict;
+  label.textContent=conflict?'В это время есть пара «'+conflict.title+'» ('+conflict.start+'–'+conflict.end+'). Можно сохранить обе.':'';
+  form.querySelectorAll('[data-slot]').forEach(btn=>{
+   const [a,b]=btn.dataset.slot.split('–');
+   btn.setAttribute('aria-pressed',String(a===start.value&&b===end.value));
+   btn.classList.toggle('busy',items.some(v=>v.start<b&&v.end>a));
+  });
+ };
+ form.querySelector('.slots').onclick=e=>{
+  const slot=e.target.closest('[data-slot]');if(!slot)return;
+  [fields.start.value,fields.end.value]=slot.dataset.slot.split('–');clashes()
+ };
+ let duration=minutes(fields.end.value)-minutes(fields.start.value);
+ fields.start.onchange=()=>{
+  const end=minutes(fields.start.value)+duration;
+  if(duration>0&&end<1440)fields.end.value=clock(end);
+  clashes()
+ };
+ fields.end.onchange=()=>{duration=minutes(fields.end.value)-minutes(fields.start.value);clashes()};
+ fields.day.onchange=clashes;
+ form.querySelector('[name=another]')?.addEventListener('change',e=>{
+  form.querySelector('footer .primary').textContent=e.target.checked?'Сохранить и ещё':'Сохранить'
+ });
+ form.querySelector('.slots').addEventListener('click',()=>duration=minutes(fields.end.value)-minutes(fields.start.value));
+ if(templates)$('#reuse').onchange=e=>{
+  const item=recent[e.target.value];
+  for(const name of ['title','room','teacher','type'])fields[name].value=item?.[name]||(name==='type'?types[0]:'')
+ };
+ clashes();
+ const chosen=form.querySelector('.slots [aria-pressed=true]');
+ if(chosen)chosen.parentNode.scrollLeft=Math.max(0,chosen.offsetLeft-chosen.parentNode.offsetLeft-10);
  if(l&&!l.movedFrom)modal.querySelector('footer').insertAdjacentHTML('beforebegin','<div class="row">'+action('reschedule:'+id,'Перенести')+action('cancelclass:'+id,'Отменить пару','btn danger')+'</div>')
 
 }
@@ -492,7 +551,7 @@ document.addEventListener('click',e=>{
  if(!l.date)for(let i=0;i<366;i++){d=shift(date(),i);if(lessons(d).some(x=>x.id===id))break}
  go('schedule',d);break}
  case 'flip':confirmChange('Поменять чётность недель?','Чётные и нечётные недели в расписании группы поменяются местами. Уже выставленные отметки сохранятся.',()=>g.flip=!g.flip,'Поменять');break;
- case 'newlesson':case 'editlesson':editLesson(id);break;
+ case 'newlesson':editLesson(undefined,id||current);break;case 'editlesson':editLesson(id);break;
  case 'dellesson':delLesson(id);break;
  case 'filter':filter=id;tasks();break;
  case 'newtask':case 'task':task(id);break;
