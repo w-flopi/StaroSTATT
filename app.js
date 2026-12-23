@@ -52,7 +52,7 @@ modal.addEventListener('close',()=>{
 const group=()=>data.groups.find(g=>g.id===data.active);
 const weekType=d=>group().flip?(parity(d)==='odd'?'even':'odd'):parity(d);
 const lessons=d=>{
- const g=group(),out=g.lessons.filter(l=>l.date?l.date===d&&!g.exceptions.includes(d+'|'+l.id):l.weekday===weekday(d)&&(l.parity==='all'||l.parity===weekType(d))&&!g.exceptions.includes(d+'|'+l.id));
+ const g=group(),out=g.lessons.filter(l=>l.date?l.date===d&&!g.exceptions.includes(d+'|'+l.id):(!l.seriesStart||l.seriesStart<=d)&&(!l.seriesEnd||l.seriesEnd>=d)&&!(l.breakStart&&l.breakStart<=d&&d<=l.breakEnd)&&l.weekday===weekday(d)&&(l.parity==='all'||l.parity===weekType(d))&&!g.exceptions.includes(d+'|'+l.id));
  for(const [key,h] of Object.entries(g.history)){
   const [day,id]=key.split('|');if(day!==d||!Object.keys(g.marks[key]||{}).length)continue;
   const pos=out.findIndex(l=>l.id===id);
@@ -90,7 +90,7 @@ function shell(){
  }
  const track=rail.querySelector('nav');
  rail.querySelector('.group-choose')?.remove();
- track.insertAdjacentHTML('beforebegin',action('switch',icon('graduation-cap',24)+'<span><b>'+esc(g.name)+'</b><small>'+num(g.students.length,'студент','студента','студентов')+'</small></span>'+icon(data.groups.length>1?'chevrons-up-down':'chevron-right',16),'group-choose','aria-label="Моя группа, '+esc(g.name)+'"'));
+ track.insertAdjacentHTML('beforebegin',action('switch',icon('graduation-cap',24)+'<span><b>'+esc(g.name)+'</b><small>'+num(g.students.filter(s=>!s.archivedFrom||s.archivedFrom>date()).length,'студент','студента','студентов')+'</small></span>'+icon(data.groups.length>1?'chevrons-up-down':'chevron-right',16),'group-choose','aria-label="Моя группа, '+esc(g.name)+'"'));
  for(const item of track.querySelectorAll('button')){
   const active=item.dataset.action==='go:'+page;
   item.classList.toggle('active',active);
@@ -190,7 +190,7 @@ function stats(){
  }
  present+=p;count+=n;return {d,v:n?Math.round(p*100/n):null}
  });
- return '<div class="stat-body"><div><strong>'+(count?Math.round(present*100/count)+'%':'—')+'</strong><p>За 7 дней</p></div><div class="bars">'+vals.map(({d,v})=>action('journalday:'+d,'<span style="height:'+(v===null?4:Math.max(3,v*.72))+'px"></span>'+names[weekday(d)],'bar','title="'+fmt(d)+' · '+(v===null?'Нет отметок':v+'%')+'"')).join('')+'</div></div>'
+ return '<div class="stat-body"><div><strong>'+(count?Math.round(present*100/count)+'%':'—')+'</strong><p>По отметкам за 7 дней</p></div><div class="bars">'+vals.map(({d,v})=>action('journalday:'+d,'<span style="height:'+(v===null?4:Math.max(3,v*.72))+'px"></span>'+names[weekday(d)],'bar','title="'+fmt(d)+' · '+(v===null?'Нет отметок':v+'%')+'"')).join('')+'</div></div>'
 }
 function agenda(){
  const el=$('.agenda');
@@ -242,7 +242,8 @@ function help(){
  ].map(([q,a])=>'<details><summary>'+q+'</summary><p>'+a+'</p></details>').join('')+'<p class="fine">StaroSTATT</p></section>'
 }
 function settings(){
- root.innerHTML='<section class="panel pad settings">'+head('Профиль и интерфейс')+
+ const drafts=account.drafts();
+ root.innerHTML=drafts.map((d,i)=>'<section class="panel pad settings"><h2>Несинхронизированная копия</h2><p>'+esc(new Date(d.savedAt).toLocaleString('ru'))+' · '+esc(d.data.groups.map(g=>g.name).join(', '))+'</p><p>Открыт облачный журнал. Скачайте черновик, затем выберите его в «Восстановить», если хотите заменить облачную версию.</p>'+action('draft:'+i,'Скачать черновик')+action('dismissdraft:'+i,'Удалить черновик')+'</section>').join('')+'<section class="panel pad settings">'+head('Профиль и интерфейс')+
  '<div class="pref"><span>'+esc(account.user?.email||'Локальный журнал')+'</span>'+action('profile','Мой профиль','btn primary')+'</div><div class="pref"><span>Имя старосты</span>'+action('rename',esc(data.name)+icon('pencil',16))+'</div>'+
  [['motion','Анимации интерфейса'],['snow','Снег и сугробы'],['contrast','Увеличенный контраст']].map(([key,title])=>'<label class="pref">'+title+'<input type="checkbox" data-pref="'+key+'" '+((key==='snow'?data.snow!==false:data[key])?'checked':'')+'></label>').join('')+
  '<div class="pref"><span>Текущая группа</span>'+action('switch',esc(group().name)+icon(data.groups.length>1?'chevrons-up-down':'chevron-right',16))+'</div></section>'+
@@ -257,7 +258,8 @@ function releaseSlots(){
 function show(title,body,submit,button='Сохранить',extra=''){
  releaseSlots();
  closeMenu();
- modal.innerHTML='<div class="section-title"><h2 id="modal-heading">'+title+'</h2>'+ib('close','x','Закрыть')+'</div>'+(submit?'<form>'+body+'<span class="error" role="alert"></span><footer>'+extra+action('close','Отмена')+'<button class="btn primary">'+button+'</button></footer></form>':body);
+ const lessonForm=body.includes('class="slots"');
+ modal.innerHTML='<div class="section-title"><h2 id="modal-heading">'+title+'</h2>'+ib('close','x','Закрыть')+'</div>'+(submit?'<form>'+(lessonForm?'<div class="lesson-fields">':'')+body+'<span class="error" role="alert"></span>'+(lessonForm?'</div>':'')+'<footer>'+extra+action('close','Отмена')+'<button class="btn primary">'+button+'</button></footer></form>':body);
  if(submit)modal.querySelector('form').onsubmit=e=>{
  e.preventDefault();const obj=Object.fromEntries(new FormData(e.target));for(const k in obj)obj[k]=obj[k].trim();
  const err=submit(obj);if(err){const warning=modal.querySelector('.error');warning.textContent=err;warning.scrollIntoView({block:'nearest'});return}
@@ -351,7 +353,7 @@ function credentials(mode){
   try{
    const workspace=await account.login({...values,name:values.name?.trim(),mode,empty,validate,notify:toast});
    if(reset){credentials("login");toast('Если адрес зарегистрирован, проверьте почту.');return}
-   data=workspace;form.reset();modal.close();modal.replaceChildren();filter='open';go('home');
+   data=workspace;form.reset();modal.close();modal.replaceChildren();filter='open';go('home');if(account.drafts().length)go('settings');
   }catch(err){
    error.textContent=account.message(err);
    if(err.code==='unlock'&&$('#recover'))$('#recover').hidden=false;
@@ -414,12 +416,30 @@ function editLesson(id,day=current){
  slots+'<div class="pair">'+input('Начало','start',l?.start||suggested[0],'time')+input('Конец','end',l?.end||suggested[1],'time')+'</div><p id="overlap" role="status" hidden></p>'+
  select('Вид занятия','type',Object.fromEntries(types.map(v=>[v,v])),l?.type)+
  select('Повторять','parity',{once:'Только в эту дату',all:'Каждую неделю',odd:'По нечётным неделям',even:'По чётным неделям'},l&&!l.date?l.parity:'once')+
+ '<div id="series-range" hidden>'+input('Последняя дата серии','seriesEnd',l?.seriesEnd,'date','max="9999-12-31"')+'<details><summary>Каникулы</summary><div class="pair">'+input('С','breakStart',l?.breakStart,'date','')+input('По','breakEnd',l?.breakEnd,'date','')+'</div></details></div>'+
  input('Преподаватель','teacher',l?.teacher,'text','maxlength="90"')+(!l?'<label class="inline another"><input type="checkbox" name="another">После сохранения добавить ещё пару</label>':'')+(l&&!l.date?'<p class="fine">Изменения затронут всю серию. Уже заполненные занятия сохранятся в журнале.</p>':''),o=>{
  if(!o.title)return 'Введите название предмета';
  if(o.start>=o.end)return 'Конец занятия должен быть позже начала';
  if(!['once','all',weekType(o.day)].includes(o.parity))return 'Выбранная дата не совпадает с чётностью недели';
  const collision=lessons(o.day).find(v=>v.id!==id&&v.start===o.start&&v.end===o.end&&v.title.trim().toLowerCase()===o.title.toLowerCase()&&v.type===o.type&&v.room===o.room&&v.teacher===o.teacher);
  if(collision)return 'Такая пара уже есть в этот день.';
+ if(o.parity==='once'){
+   o.seriesStart=o.seriesEnd=o.breakStart=o.breakEnd='';
+ }else{
+   o.seriesStart=l&&!l.date?(l.seriesStart||''):o.day;
+   if(o.seriesEnd&&o.seriesEnd<o.day)return 'Окончание серии раньше выбранной даты';
+   if(Boolean(o.breakStart)!==Boolean(o.breakEnd)||o.breakStart>o.breakEnd)return 'Проверьте обе даты каникул';
+   if(o.seriesEnd){
+     if(dt(o.seriesEnd)-dt(o.day)>366*86400000)return 'Выберите срок в пределах учебного года';
+     const matches=[];
+     for(let d=o.day;d<=o.seriesEnd;d=shift(d,7)){
+       if(o.parity!=='all'&&o.parity!==weekType(d)||o.breakStart&&d>=o.breakStart&&d<=o.breakEnd)continue;
+       if(lessons(d).some(v=>v.id!==id&&v.start<o.end&&v.end>o.start))matches.push(d);
+       if(d>='9999-12-25')break;
+     }
+     if(matches.length&&!confirm('Пересечений — '+matches.length+'. Даты — '+matches.slice(0,5).map(d=>fmt(d)).join(', ')+'. Сохранить обе пары?'))return 'Измените время или даты серии';
+   }
+ }
  const another=o.another;delete o.another;
  const newLesson={...o,id:l?.id||uid(),weekday:weekday(o.day),date:o.parity==='once'?o.day:''};delete newLesson.day;
  if(l){
@@ -434,6 +454,8 @@ function editLesson(id,day=current){
  },'Сохранить',delBtn('dellesson',id))
  const form=modal.querySelector('form'),fields=form.elements;
  modal.scrollTop=0;
+ fields.parity.onchange=()=>{form.querySelector('#series-range').hidden=fields.parity.value==='once'};
+ fields.parity.onchange();
  const grid=form.querySelector('.slots');
  // The canvas and non-WebGL highlight share the exact same rounded apertures.
  const clipSlots=()=>{
@@ -493,7 +515,7 @@ function editLesson(id,day=current){
   for(const name of ['title','room','teacher','type'])fields[name].value=item?.[name]||(name==='type'?types[0]:'')
  };
  clashes();
- if(l&&!l.movedFrom)modal.querySelector('footer').insertAdjacentHTML('beforebegin','<div class="row">'+action('reschedule:'+id,'Перенести')+action('cancelclass:'+id,'Отменить пару','btn danger')+'</div>')
+ if(l&&!l.movedFrom)modal.querySelector('.lesson-fields').insertAdjacentHTML('beforeend','<div class="row">'+action('reschedule:'+id,'Перенести')+action('cancelclass:'+id,'Отменить пару','btn danger')+'</div>')
 
 }
 function delLesson(id){
@@ -520,24 +542,29 @@ function showGroups(){
  if(data.groups.length===1){go('group');return}
  show('Мои группы',data.groups.map(g=>action('group:'+g.id,esc(g.name)+(g.id===data.active?icon('check',18):''),'option')).join(''))
 }
-function backup(){
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({version:2,data})],{type:'application/json'}));a.download='StaroSTATT-'+date()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)
+function backup(snapshot=data){
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({version:2,data:snapshot})],{type:'application/json'}));a.download='StaroSTATT-'+date()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)
 }
 function validate(d){
  const id=s=>typeof s==='string'&&/^[a-z0-9-]+$/i.test(s)&&!(s in Object.prototype);
  const str=s=>typeof s==='string',day=s=>str(s)&&/^\d{4}-\d\d-\d\d$/.test(s)&&iso(dt(s))===s;
- const list=(a,test)=>Array.isArray(a)&&a.every(x=>id(x.id)&&test(x));
+ const list=(a,test)=>Array.isArray(a)&&new Set(a.map(x=>x.id)).size===a.length&&a.every(x=>id(x.id)&&test(x));
  const lesson=x=>str(x.title)&&str(x.type)&&[x.start,x.end].every(v=>str(v)&&/^\d\d:\d\d$/.test(v));
  const dict=(o,test)=>o&&o.constructor===Object&&Object.entries(o).every(([k,v])=>day(k.split('|')[0])&&id(k.split('|')[1])&&k.split('|').length===2&&test(v));
- return str(d.name)&&list(d.groups,g=>str(g.name)&&Array.isArray(g.exceptions)&&list(g.students,s=>str(s.name))&&list(g.tasks,t=>str(t.title)&&day(t.due))&&list(g.notes,n=>str(n.title))&&list(g.lessons,l=>lesson(l)&&(!l.date||day(l.date))&&Number.isInteger(l.weekday))&&dict(g.history,lesson)&&dict(g.marks,m=>Object.entries(m).every(([k,r])=>id(k)&&['','present','absent','excused','late','early'].includes(r.status)&&str(r.note)&&Number.isInteger(r.answers))))&&d.groups.some(g=>g.id===d.active)
+ return str(d.name)&&list(d.groups,g=>str(g.name)&&Array.isArray(g.exceptions)&&list(g.students,s=>str(s.name)&&(!s.archivedFrom||day(s.archivedFrom)))&&window.validJournalUndo(g)&&list(g.tasks,t=>str(t.title)&&day(t.due))&&list(g.notes,n=>str(n.title))&&list(g.lessons,l=>lesson(l)&&['seriesStart','seriesEnd','breakStart','breakEnd'].every(k=>!l[k]||day(l[k]))&&(!l.date||day(l.date))&&Number.isInteger(l.weekday))&&dict(g.history,lesson)&&dict(g.marks,m=>Object.entries(m).every(([k,r])=>id(k)&&['','present','absent','excused','late','early'].includes(r.status)&&str(r.note)&&Number.isInteger(r.answers))))&&d.groups.some(g=>g.id===d.active)
 }
 document.addEventListener('change',async e=>{
  const el=e.target;
  if(el.dataset.pref){data[el.dataset.pref]=el.checked;save()}
  if(el.id==='backup-file'&&el.files[0]){
  try{
- const obj=JSON.parse(await el.files[0].text());if(obj.data.groups.length!==data.groups.length||obj.version!==2||!validate(obj.data))throw Error();
- show('Восстановить данные?','<p>Файл заменит все текущие группы и настройки. Сначала скачайте копию, если они вам нужны.</p>',()=>{data=obj.data;save();go('home')},'Восстановить')
+ const obj=JSON.parse(await el.files[0].text());if(obj.version!==2||!validate(obj.data))throw Error();
+ show('Восстановить данные?','<p>Групп в файле — '+obj.data.groups.length+'.</p><ul>'+obj.data.groups.map(g=>'<li>'+esc(g.name)+' · студентов '+g.students.length+' · занятий с отметками '+Object.keys(g.marks).length+'</li>').join('')+'</ul><p>Будут заменены все группы и настройки '+(account.user?'аккаунта':'на этом устройстве')+'. Сначала сохраните текущие данные.</p>'+action('backup','Скачать текущую копию','btn')+'<p></p>',()=>{
+ if(!account.user){
+   try{localStorage.setItem(localKey,JSON.stringify(obj.data));unreadable=false}
+   catch{return 'Не удалось сохранить копию. Текущий журнал не изменён.'}
+ }
+ data=obj.data;save();go('home')},'Восстановить')
  }catch{toast('Не удалось прочитать копию StaroSTATT этой версии')}
  el.value=''
  }
@@ -604,6 +631,8 @@ document.addEventListener('click',e=>{
   const t=g.tasks.find(v=>v.id===id);
   if(t){t.done=!t.done;save();if(page==='home')pending();if(page==='tasks')tasks();toast('Действие отменено')}
   break}
+ case 'draft':backup(account.drafts()[+id].data);break;
+ case 'dismissdraft':if(confirm('Удалить эту локальную копию без возможности восстановления?')){account.dismissDraft(account.drafts()[+id]);settings()}break;
  case 'backup':backup();break;case 'restore':$('#backup-file').click();break;
  }
 });

@@ -66,7 +66,8 @@
       const sheet=book.Sheets[book.SheetNames[index]];
       const target=config.querySelector('.gr-columns');
       target.replaceChildren();
-      form.querySelector('.gr-preview').textContent='';form.querySelector('.gr-repeated').hidden=true;
+      form.querySelector('.gr-preview').textContent='';
+      form.querySelectorAll('.gr-repeated,.gr-links').forEach(section => section.hidden = true);
       field.value=original;error.textContent='';submit.disabled=true;
       config.querySelector('.gr-skip').textContent='';
       if(!sheet?.['!ref']){error.textContent='Лист пуст. Выберите другой лист.';return}
@@ -149,22 +150,31 @@
           <label class="gr-search">${icon('search',18)}<input type="search" aria-label="Поиск студента" placeholder="Найти студента" autocomplete="off"></label>
           <span class="gr-count" role="status"></span>
         </div>
+        <details class="gr-archive" hidden>
+          <summary></summary>
+          <ul class="gr-list"></ul>
+        </details>
         <div class="gr-labels"><span>Студент</span><span>Посещаемость</span><span>Ответы</span><span></span></div>
-        <ul class="gr-list"></ul>
+        <ul class="gr-list gr-active"></ul>
       </section>
       <dialog class="gr-dialog" aria-labelledby="gr-caption"></dialog>`;
     const panel = root.querySelector('.gr-panel');
     const find = panel.querySelector('input');
-    const list = panel.querySelector('.gr-list');
+    const list = panel.querySelector('.gr-active');
+    const archive = panel.querySelector('.gr-archive');
     const dialog = root.querySelector('.gr-dialog');
+    const formatDay = day => day.split('-').reverse().join('.');
 
     function draw() {
       panel.querySelector('h2').textContent = g.name;
       const text = key(find.value);
-      const students = g.students.filter(student => key(student.name).includes(text));
-      panel.querySelector('.gr-count').textContent = text ? `Найдено ${students.length} из ${g.students.length}` : `Студентов в группе — ${g.students.length}`;
+      const active = g.students.filter(s => !s.archivedFrom);
+      const matches = s => key(s.name).includes(text);
+      const students = active.filter(matches);
+      const archived = g.students.filter(s => s.archivedFrom && matches(s));
+      panel.querySelector('.gr-count').textContent = text ? `В группе найдено ${students.length} из ${active.length}` : `Студентов в группе — ${active.length}`;
       const marks = Object.values(g.marks || {});
-      list.innerHTML = students.map(student => {
+      function row(student) {
         let total = 0, present = 0, answers = 0;
         for (const lesson of marks) {
           const mark = lesson?.[student.id];
@@ -177,15 +187,21 @@
         }
         const percent = total ? Math.round(present * 100 / total) : 0;
         return `<li class="gr-row" data-id="${esc(student.id)}">
-          <button type="button" class="gr-name" data-gr="profile"><span class="gr-initials" aria-hidden="true">${esc(initials(student.name))}</span><span>${esc(student.name)}</span></button>
+          <button type="button" class="gr-name" data-gr="profile"><span class="gr-initials" aria-hidden="true">${esc(initials(student.name))}</span><span>${esc(student.name)}${student.archivedFrom ? '<br><small>В архиве с ' + esc(formatDay(student.archivedFrom)) + '</small>' : ''}</span></button>
           <div class="gr-rate" title="Был на ${present} из ${total} отмеченных пар">
             <span class="gr-track"><span style="width:${percent}%"></span></span><span>${total ? percent + '%' : '—'}</span>
           </div>
           <div class="gr-answers">${answers}</div>
-          <div class="gr-actions">${tool('edit','pencil','Изменить имя — ' + student.name)}${tool('delete','trash-2','Удалить — ' + student.name)}</div>
+          <div class="gr-actions">${tool('edit','pencil','Изменить имя — ' + student.name)}${student.archivedFrom ? tool('restore','archive-restore','Вернуть в группу — ' + student.name) : tool('archive','archive','Переместить в архив — ' + student.name)}</div>
         </li>`;
-      }).join('') || `<li class="gr-empty">${icon(text ? 'search' : 'users',30)}<strong>${text ? 'Никого не нашли' : 'Пока нет студентов'}</strong>
-        <span>${text ? 'Попробуйте другую часть имени или фамилии.' : 'Добавьте студентов по одному или загрузите список из Excel.'}</span></li>`;
+      }
+      list.innerHTML = students.map(row).join('') || (archived.length ? '' : `<li class="gr-empty">${icon(text ? 'search' : 'users',30)}<strong>${text ? 'Никого не нашли' : 'Пока нет студентов'}</strong>
+        <span>${text ? 'Попробуйте другую часть имени или фамилии.' : 'Добавьте студентов по одному или загрузите список из Excel.'}</span></li>`);
+      archive.hidden = !archived.length;
+      panel.querySelector('.gr-labels').hidden = !students.length;
+      archive.querySelector('summary').textContent = 'Архив группы · ' + archived.length;
+      archive.querySelector('ul').innerHTML = archived.map(row).join('');
+      if (text || !active.length) archive.open = true;
     }
 
     function showProfile(student) {
@@ -221,6 +237,7 @@
       dialog.classList.add('gr-profile-dialog');
       dialog.innerHTML = `<section class="gr-form gr-profile">
         <div class="gr-title"><h2 id="gr-caption">${esc(student.name)}</h2>${tool('close','x','Закрыть карточку')}</div>
+        ${student.archivedFrom ? '<p>В архиве с ' + esc(formatDay(student.archivedFrom)) + '</p>' : ''}
         <dl class="gr-profile-stats">
           <div><dt>Явка</dt><dd>${marked.length ? Math.round(visits * 100 / marked.length) + '%' : '—'}</dd></div>
           <div><dt>Пропуски</dt><dd>${marked.length - visits}</dd></div>
@@ -248,9 +265,10 @@
         return;
       }
       dialog.classList.remove('gr-profile-dialog');
-      const bulk = action === 'bulk', rename = action === 'rename', remove = action === 'delete';
+      const bulk = action === 'bulk', rename = action === 'rename', archiving = action === 'archive', restoring = action === 'restore';
       const [title, submitText, success] = {
-        delete: ['Удалить студента?', 'Удалить', 'Студент удалён'],
+        archive: ['Переместить в архив?', 'В архив', 'Студент в архиве. Все отметки сохранены.'],
+        restore: ['Вернуть в группу?', 'Вернуть', 'Студент возвращён в группу'],
         bulk: ['Импорт списка', 'Добавить', 'Список обновлён'],
         new: ['Новый студент', 'Добавить', 'Студент добавлен'],
         edit: ['Изменить имя', 'Сохранить', 'Имя изменено'],
@@ -259,18 +277,36 @@
 
       dialog.innerHTML = `<form class="gr-form">
         <div class="gr-title"><h2 id="gr-caption">${title}</h2>${tool('close','x','Закрыть')}</div>
-        ${remove ? `<p><b>${esc(student.name)}</b> будет удалён из списка группы вместе со всеми отметками и заметками. Восстановить их не получится.</p>` :
+        ${archiving ? `<p><b>${esc(student.name)}</b> с этой даты исчезнет из списков новых занятий. Отметки, оценки и заметки сохранятся. Вернуть студента можно в архиве группы.</p>
+            <label>Дата выбытия<input type="date" name="departure" value="${window.api.date()}" min="0001-01-01" max="${window.api.date()}" required></label>` :
+          restoring ? `<p><b>${esc(student.name)}</b> снова появится в списках группы, в том числе за период с ${esc(formatDay(student.archivedFrom))}. Все записи сохранятся.</p>` :
           bulk ? `<p>Выберите Excel или вставьте по одному имени на строку. Проверьте список перед добавлением.</p>
             <button type="button" class="btn gr-import">${icon('file-up',18)}Выбрать файл Excel</button>
             <input type="file" accept=".xlsx,.xls" hidden>
             <div class="gr-map" hidden><label>Лист Excel<select data-sheet></select></label><div class="gr-columns"></div><small class="gr-skip"></small></div>
             <label>Список студентов<textarea name="value" rows="6" placeholder="Иванова Анна&#10;Петров Алексей"></textarea></label>
-            <div class="gr-preview" role="status"></div><details class="gr-repeated" hidden><summary>Посмотреть повторы</summary><p></p></details>` :
+            <div class="gr-preview" role="status"></div>
+            <details class="gr-repeated" hidden><summary>Посмотреть повторы</summary><p></p>
+              <p>Если это тёзки, уточните отчество или добавьте пометку к имени в списке выше. Для каждого отличающегося имени будет создана отдельная карточка.</p>
+            </details>
+            <details class="gr-compare gr-repeated" hidden>
+              <summary>Сравнить с группой</summary><p></p>
+            </details>
+            <details class="gr-link gr-repeated" hidden>
+              <summary>Смена фамилии или исправление ФИО</summary>
+              <div class="gr-map">
+                <p>Свяжите имена только для одного и того же человека. Карточка и все отметки сохранятся.</p>
+                <label>Студент в журнале<select name="oldId"></select></label>
+                <label>ФИО из списка<select name="newName"></select></label>
+                <button type="button" class="btn" data-link>Связать имена</button>
+              </div>
+            </details>
+            <div class="gr-links" hidden><p></p><button type="button" class="btn" data-unlink>Сбросить связи</button></div>` :
           `<label>${rename ? 'Группа' : 'Фамилия и имя'}<input name="value" maxlength="${rename ? 60 : 120}" required autocomplete="off" placeholder="${rename ? 'ИВТ-21' : 'Иванова Анна'}" autofocus></label>`}
         <div class="gr-error" role="alert"></div>
         <div class="gr-bottom">
-          <button type="button" data-gr="close" class="btn" ${remove ? 'autofocus' : ''}>Отмена</button>
-          <button type="submit" class="btn ${remove ? 'gr-danger' : 'primary'}">${submitText}</button>
+          <button type="button" data-gr="close" class="btn" ${archiving || restoring ? 'autofocus' : ''}>Отмена</button>
+          <button type="submit" class="btn primary">${submitText}</button>
         </div></form>`;
       const form = dialog.querySelector('form');
       const field = form.elements.namedItem('value');
@@ -282,7 +318,14 @@
       }
       form.querySelectorAll('[data-gr="close"]').forEach(btn => btn.onclick = () => dialog.close());
 
+      const links = new Map();
+      let linkedSource = '';
       function collect() {
+        if (linkedSource !== field.value) {
+          if (links.size) error.textContent = 'Список изменился. Проверьте связи имён заново.';
+          links.clear();
+          linkedSource = field.value;
+        }
         const seen = new Set(g.students.map(s => key(s.name)));
         const repeated = [], names = [], lines = field.value.split(/[\r\n]+/).map(line => clean(line.replace(/^\s*\d+[.)\s]+/, ''))).filter(Boolean);
         let invalid = 0;
@@ -293,18 +336,48 @@
           names.push(name);
         }
         const duplicates = lines.length - names.length - invalid;
+        const incoming = new Set(lines.map(key));
+        const matched = g.students.filter(s => !s.archivedFrom && incoming.has(key(s.name)));
+        const inArchive = g.students.filter(s => s.archivedFrom && incoming.has(key(s.name)));
+        const missing = g.students.filter(s => !s.archivedFrom && !incoming.has(key(s.name)) && !links.has(s.id));
+        const linked = new Set(links.values());
+        const add = names.filter(name => !linked.has(name));
+        const compare = form.querySelector('.gr-compare');
+        compare.hidden = !lines.length || !(add.length || matched.length || inArchive.length || missing.length);
+        compare.querySelector('p').textContent = [
+          add.length && 'Новые — ' + add.join(', '),
+          matched.length && 'Уже в группе — ' + matched.map(s => s.name).join(', '),
+          inArchive.length && 'Останутся в архиве — ' + inArchive.map(s => s.name).join(', '),
+          missing.length && 'Нет в списке, останутся в группе — ' + missing.map(s => s.name).join(', ')
+        ].filter(Boolean).join('. ');
+        const linking = form.querySelector('.gr-link');
+        linking.hidden = !missing.length || !add.length;
+        if (!linking.hidden) {
+          const {oldId, newName} = form.elements;
+          oldId.replaceChildren(...missing.map(s => new Option(s.name,s.id)));
+          newName.replaceChildren(...add.map(name => new Option(name,name)));
+          linking.querySelector('[data-link]').onclick = () => {
+            links.set(oldId.value, newName.value);
+            collect();
+          };
+        }
+        const linkedList = form.querySelector('.gr-links');
+        linkedList.hidden = !links.size;
+        linkedList.querySelector('p').textContent = 'Обновление ФИО — ' + g.students.filter(s=>links.has(s.id)).map(s=>s.name+' → '+links.get(s.id)).join(' · ');
+        linkedList.querySelector('[data-unlink]').onclick = () => {links.clear(); collect()};
         form.querySelector('.gr-preview').textContent = [
-          `Будет добавлено — ${names.length}`,
+          `Будет добавлено — ${add.length}`,
+          links.size && `Изменений ФИО — ${links.size}`,
           duplicates && `Повторов пропущено — ${duplicates}`,
           invalid && `Некорректных строк — ${invalid}`
         ].filter(Boolean).join(' · ');
         const repeatedList=form.querySelector('.gr-repeated');
         repeatedList.hidden=!repeated.length;
         repeatedList.querySelector('p').textContent=repeated.join(' · ');
-        submit.disabled = !names.length || invalid > 0;
-        submit.textContent=names.length?'Добавить · '+names.length:'Добавить';
+        submit.disabled = (!add.length && !links.size) || invalid > 0;
+        submit.textContent=links.size?'Применить':add.length?'Добавить · '+add.length:'Добавить';
         if (invalid) error.textContent = 'Проверьте строки списка. Укажите только имена до 120 символов.';
-        return names;
+        return add;
       }
       if (bulk) {
         spreadsheet(form,field,error,submit,collect);
@@ -314,12 +387,15 @@
         event.preventDefault();
         if (submit.disabled || !dialog.open) return;
         const name = clean(field?.value);
-        if (remove) {
-          g.students = g.students.filter(item => item.id !== student.id);
-          Object.values(g.marks || {}).forEach(lesson => { delete lesson[student.id]; });
+        if (archiving) {
+          student.archivedFrom = form.elements.departure.value;
+          archive.open = true;
+        } else if (restoring) {
+          delete student.archivedFrom;
         } else if (bulk) {
           const names = collect();
           if (submit.disabled) return;
+          for (const item of g.students) if (links.has(item.id)) item.name = links.get(item.id);
           names.forEach(value => g.students.push({id: uid(), name: value}));
         } else if (rename) {
           if (!name) { error.textContent = 'Введите название группы.'; return; }
@@ -333,7 +409,7 @@
           if (student) student.name = name;
           else g.students.push({id: uid(), name});
         }
-        if (!rename && !remove) find.value = '';
+        if (!rename && !archiving) find.value = '';
         dialog.close();
         save();
         draw();

@@ -16,14 +16,78 @@
     return d.toISOString().slice(0, 10);
   }
 
+  // Keep per-field changes inside the same journal as the marks. A bulk action
+  // stays atomic, and the history never contains copies of unrelated notes.
+  const emptyMark = () => ({status:'', note:'', answers:0});
+  const markFields = {
+    status: value => Object.hasOwn(statusText, value),
+    answers: value => Number.isSafeInteger(value) && value >= 0,
+    minutes: value => value === null || (Number.isSafeInteger(value) && value >= 1),
+    grade: value => value === null || /^[2-5]$/.test(value),
+    note: value => typeof value === 'string',
+    debt: value => value === null || typeof value === 'string'
+  };
+  const undoBytes = entries => new TextEncoder().encode(JSON.stringify(entries)).length;
+  const undoLimit = 64 * 1024;
+  window.validJournalUndo = group => {
+    if (group.journalUndo === undefined) return true;
+    const entries = group.journalUndo;
+    if (!Array.isArray(entries) || entries.length > 100 || undoBytes(entries) > undoLimit) return false;
+    const ids = new Set(group.students.map(s => s.id));
+    return entries.every(entry => {
+      if (!entry || typeof entry.key !== 'string' || !/^\d{4}-\d\d-\d\d\|[a-z0-9-]+$/i.test(entry.key) ||
+          !Number.isSafeInteger(entry.index) || entry.index < 0 ||
+          !Array.isArray(entry.changes) || !entry.changes.length) return false;
+      const h = entry.history;
+      if (h !== undefined && (!h || typeof h.title !== 'string' || typeof h.type !== 'string' ||
+          ![h.start,h.end].every(v => typeof v === 'string' && /^\d\d:\d\d$/.test(v)))) return false;
+      const seen = new Set();
+      return entry.changes.every(change => {
+        if (!Array.isArray(change) || change.length !== 2) return false;
+        const [id, fields] = change;
+        if (!ids.has(id) || seen.has(id) || !fields || !Object.keys(fields).length) return false;
+        seen.add(id);
+        return Object.entries(fields).every(([field, pair]) =>
+          Object.hasOwn(markFields,field) && Array.isArray(pair) && pair.length === 2 &&
+          pair.every(value => (value === null || ['string','number'].includes(typeof value)) && markFields[field](value)));
+      });
+    });
+  };
+
+  function remember(group, entry) {
+    const entries = group.journalUndo || [];
+    // Extremely large batches or legacy fields outside the new schema must
+    // never make the saved journal itself unreadable on the next launch.
+    if (!window.validJournalUndo({students:group.students, journalUndo:[entry]})) {
+      group.journalUndo = entries.filter(previous => previous.key !== entry.key);
+      return false;
+    }
+    entries.push(entry);
+    if (entries.length > 100) entries.shift();
+    // Drop whole older actions first, never half of a bulk change.
+    while (entries.length && undoBytes(entries) > undoLimit) entries.shift();
+    group.journalUndo = entries;
+    return true;
+  }
+
   window.renderJournal = function renderJournal(root, date, lessonId) {
     const { esc, icon, go, toast, save } = window.api;
-    const group = api.group(), students = group.students;
+    const group = api.group();
     date = date || api.date();
     const lessons = api.lessons(date);
+    // Clearing the last mark of a past, removed lesson would otherwise also
+    // remove the only way to navigate back to its undo action after reload.
+    for (const entry of group.journalUndo || []) {
+      if (!entry.history || !entry.key.startsWith(date + '|')) continue;
+      const id = entry.key.split('|')[1];
+      if (!lessons.some(l => l.id === id)) lessons.push({...entry.history, id, archived:true});
+    }
     const now = new Date().toTimeString().slice(0,5);
     const lesson = lessons.find(l => l.id === lessonId) ||
       (date === api.date() && lessons.find(l => !l.archived && l.end > now)) || lessons[0];
+    const key = date + '|' + lesson?.id;
+    const marks = () => group.marks[key] || {};
+    const students = group.students.filter(s => !s.archivedFrom || date < s.archivedFrom || marks()[s.id]);
     const weekday = new Date(date + 'T12:00:00Z').toLocaleDateString('ru', {weekday:'long',timeZone:'UTC'});
     const today = date === api.date();
     const page = document.createElement('div');
@@ -68,7 +132,7 @@
     if (!lesson || !students.length) {
       board.innerHTML = `<div class="jr-empty">
         <div>${icon(!lesson ? 'calendar-plus':'users',26)}</div>
-        <h2>${!lesson ? 'На этот день нет пар' : 'В группе ещё нет студентов'}</h2>
+        <h2>${!lesson ? 'На этот день нет пар' : 'На эту дату в группе нет студентов'}</h2>
         <p>${!lesson ? 'Выберите другую дату или добавьте занятие в расписание.' : 'Добавьте студентов в группу, чтобы отмечать посещаемость.'}</p>
         <button type="button" class="btn primary">${!lesson ? 'Открыть расписание' : 'Открыть группу'}</button>
       </div>`;
@@ -77,11 +141,10 @@
       else start.onclick=()=>go('group',date);
       return;
     }
-    const key = date + '|' + lesson.id;
-    const undo = [];
+    let temporaryUndo = null;
+    const lastChange = () => temporaryUndo || group.journalUndo?.filter(entry => entry.key === key).at(-1);
     let rollActive = false, rollIndex = 0, jumpIndex = -1;
-    const marks = () => group.marks[key] || {};
-    const record = i => marks()[students[i].id] || {status:'', note:'', answers:0};
+    const record = i => marks()[students[i].id] || emptyMark();
     const initials = s => esc(s.trim().split(/\s+/).slice(0,2).map(p=>p.charAt(0)).join('').toLocaleUpperCase('ru'));
 
     board.innerHTML = `
@@ -215,12 +278,18 @@
       });
       $('.jr-count').textContent = 'Отмечено ' + (rows.length - stats['']) + ' из ' + rows.length;
       states.forEach(([s]) => $('.jr-meter .jr-'+s).style.width = 100 * stats[s] / rows.length + '%');
-      $('.jr-undo').disabled = !undo.length;
-      $('.jr-all').disabled = !stats[''];
+      const last = lastChange();
+      $('.jr-undo').disabled = !last;
+      $('.jr-all').disabled = !bulkChanges('present','empty').length;
       $('.jr-all span').textContent=stats['']===rows.length?'Все были':'Остальные были';
       $('.jr-progress-jump').textContent=stats['']?'Без отметки · '+stats['']+' →':'Готово · '+rows.length+' из '+rows.length;
       $('.jr-progress-jump').disabled=!stats[''];
-      $('.jr-progress-undo').disabled=!undo.length;
+      $('.jr-progress-undo').disabled=!last;
+      const undoLabel = last ? 'Отменить последнее изменение. Студентов — ' + last.changes.length : 'Нет изменений для отмены';
+      for (const button of [$('.jr-progress-undo'), $('.jr-undo')]) {
+        button.title = undoLabel;
+        button.setAttribute('aria-label', undoLabel);
+      }
       $('.jr-roll-toggle span').textContent=rollActive?'К списку':'Перекличка';
 
       $('.jr-jump').disabled = !stats[''];
@@ -238,8 +307,7 @@
     }
     function commit(changes) {
       if (!changes.length) return;
-      undo.push({marks:group.marks[key], history:group.history[key], index:rollIndex});
-      if (undo.length > 100) undo.shift();
+      const entry = {key, index:rollIndex, changes:[]};
       const next = {...marks()};
       for (const [i, patch] of changes) {
         const id = students[i].id;
@@ -248,7 +316,14 @@
         if (!next[id].grade) delete next[id].grade;
         if (!next[id].debt) delete next[id].debt;
         if (!next[id].status && !next[id].note && !next[id].answers && !next[id].grade && !next[id].debt) delete next[id];
+        const before = record(i), after = next[id] || emptyMark();
+        const fields = {};
+        for (const field of Object.keys(markFields)) {
+          if (before[field] !== after[field]) fields[field] = [before[field] ?? null, after[field] ?? null];
+        }
+        if (Object.keys(fields).length) entry.changes.push([id, fields]);
       }
+      if (!entry.changes.length) return;
       if (Object.keys(next).length) {
         group.marks[key] = next;
         if (!group.history[key]) {
@@ -258,15 +333,19 @@
           group.history[key] = {...group.history[key], teacher:lesson.teacher};
         }
       } else {
+        if (group.history[key]) entry.history = group.history[key];
         delete group.marks[key];
         delete group.history[key];
       }
+      temporaryUndo = remember(group, entry) ? null : entry;
+      if (temporaryUndo) toast('Это изменение можно отменить только до закрытия страницы журнала.');
       save();
       changes.forEach(([i]) => syncRow(i));
       refresh();
     }
     function bulkChanges(status, scope) {
       return rows.flatMap((_,i) => {
+        if (students[i].archivedFrom && date >= students[i].archivedFrom) return [];
         const previous = record(i).status;
         if (previous === status || (previous && scope === 'empty')) return [];
         return [[i, {status, minutes:undefined}]];
@@ -276,7 +355,7 @@
       const changes = bulkChanges(status, scope);
       commit(changes);
       if (rollActive && !rows.some((_,i)=>!record(i).status))moveRoll(rows.length);
-      if (changes.length) toast('Отмечено студентов — ' + changes.length);
+      if (changes.length && !temporaryUndo) toast('Отмечено студентов — ' + changes.length);
     }
     const bulkStatus = confirm.querySelector('[name=status]');
     const bulkScope = confirm.querySelector('[name=scope]');
@@ -307,13 +386,32 @@
       markAll(bulkStatus.value, bulkScope.value);
     };
     $('.jr-undo').onclick = () => {
-      const last = undo.pop();
+      const last = lastChange();
       if (!last) return;
-      for (const k of ['marks','history']) {
-        if (last[k]) group[k][key] = last[k];
-        else delete group[k][key];
+      const next = {...marks()};
+      for (const [id, fields] of last.changes) {
+        const mark = {...(next[id] || emptyMark())};
+        for (const [field, [before, expected]] of Object.entries(fields)) {
+          if ((mark[field] ?? null) !== expected) {
+            toast('Отметки уже изменились. Отмена не выполнена.');
+            return;
+          }
+          if (before === null) delete mark[field];
+          else mark[field] = before;
+        }
+        if (mark.status || mark.answers || mark.grade || mark.note || mark.debt) next[id] = mark;
+        else delete next[id];
       }
-      if (rollActive) rollIndex = last.index;
+      if (Object.keys(next).length) {
+        group.marks[key] = next;
+        if (last.history && !group.history[key]) group.history[key] = last.history;
+      } else {
+        delete group.marks[key];
+        delete group.history[key];
+      }
+      if (temporaryUndo) temporaryUndo = null;
+      else group.journalUndo.splice(group.journalUndo.indexOf(last), 1);
+      if (rollActive) rollIndex = Math.min(last.index, students.length);
       save();
       rows.forEach((_,i) => syncRow(i));
       refresh();

@@ -88,6 +88,10 @@ async function flush(s){
    });
    s.rev=box.revision;
    s.dirty=text!==s.pending;
+   if(!s.dirty){
+     s.seq++;
+     try{localStorage.removeItem(s.draft)}catch{}
+   }
    s.error=null;
   }
  }catch(e){s.error=e;s.notify(message(e))}
@@ -97,6 +101,10 @@ function save(data){
  const s=session;
  if(!s)return;
  s.pending=JSON.stringify(data);s.dirty=true;s.error=null;refresh(s);
+ const seq=++s.seq, savedAt=Date.now();
+ seal(s,s.pending).then(box=>{
+   if(seq===s.seq&&s.dirty&&session===s)localStorage.setItem(s.draft,JSON.stringify({box,savedAt}));
+ }).catch(()=>{if(session===s&&s.dirty)s.notify('Не удалось сохранить черновик на устройстве. Скачайте копию.')});
  clearTimeout(s.timer);s.timer=setTimeout(()=>flush(s),230);
 }
 async function login({mode,email,password,old,name,groupName,empty,validate,notify}){
@@ -120,7 +128,19 @@ async function login({mode,email,password,old,name,groupName,empty,validate,noti
   const g=empty(groupName?.trim()||'Моя группа');
   data={groups:[g],active:g.id,name:name||user.displayName||email.split('@')[0].slice(0,32),motion:true,contrast:false,seen:''};
  }
- session={uid:user.uid,email:user.email,auth,db,ref,key,salt,rev:box?.revision||0,dirty:false,notify};
+ const prefix='starostatt.draft.'+user.uid+'.';
+ const drafts=[];
+ try{
+   for(const id of Object.keys(localStorage).filter(k=>k.startsWith(prefix))){
+    try{
+      const raw=localStorage.getItem(id),{box:pending,savedAt}=JSON.parse(raw);
+      const draftKey=pending.salt===salt?key:await keyFor(password,pending.salt);
+      const restored=await unseal(user.uid,draftKey,pending);
+      if(validate(restored))drafts.push({id,savedAt,data:restored,raw});
+    }catch{notify('Один из локальных черновиков не удалось открыть. Он сохранён на устройстве.')}
+   }
+ }catch{notify('Локальные черновики недоступны')}
+ session={seq:0,drafts,draft:prefix+crypto.randomUUID(),uid:user.uid,email:user.email,auth,db,ref,key,salt,rev:box?.revision||0,dirty:false,notify};
  if(!box||old)save(data);
  return data;
  }catch(e){await auth.signOut().catch(()=>{});throw e}
@@ -135,7 +155,12 @@ addEventListener('beforeunload',event=>{
  if(session?.dirty){event.preventDefault();event.returnValue=''}
 });
 addEventListener('online',()=>{if(session?.dirty)flush(session)});
-window.account={login,save,logout,message,get user(){return session&&{email:session.email,dirty:session.dirty,busy:session.busy,error:session.error}},status(){
+window.account={login,save,logout,message,
+ drafts:()=>session?.drafts||[],
+ dismissDraft(d){
+   if(session?.drafts.includes(d)&&localStorage.getItem(d.id)===d.raw)localStorage.removeItem(d.id);
+   session.drafts=session.drafts.filter(item=>item!==d)
+ },get user(){return session&&{email:session.email,dirty:session.dirty,busy:session.busy,error:session.error}},status(){
  const s=session;
  return !s?'':s.error?'<span class="cloud-error" data-cloud-status>'+message(s.error)+'</span>':s.dirty?'<span class="cloud-saving" data-cloud-status>Сохранение…</span>':'<span class="cloud-ok" data-cloud-status>Сохранено в облаке</span>'
 }};

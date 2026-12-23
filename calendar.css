@@ -50,15 +50,18 @@
  border: 1px solid var(--line);
  border-radius: 10px;
  flex: none;
+ background: var(--bg);
 }
 .cal-arrow {
  display: grid;
  place-items: center;
- width: 40px;
- min-height: 42px;
- border-radius: 9px;
+ width: 44px;
+ min-height: 44px;
+ border-radius: 9px 0 0 9px;
 }
 .cal-arrow + .cal-arrow {border-left: 1px solid var(--line); border-radius: 0 9px 9px 0}
+.cal-arrows .cal-arrow:focus-visible {outline-offset: -3px}
+.cal-arrows .cal-arrow:active:not(:disabled) {transform: none; background: var(--soft)}
 .cal-date-pick, .cal-parity {
  display: inline-flex;
  align-items: center;
@@ -234,7 +237,8 @@
 .cal-cell-pairs time {font-variant-numeric: tabular-nums; color: var(--accent)}
 .cal-cell-pairs small {font-size: 10px}
 @media (hover: hover) {
- .cal :is(.cal-edit, .cal-journal, .cal-date-pick, .cal-week-date, .cal-restore, .cal-arrow):hover {background: var(--bg)}
+ .cal :is(.cal-edit, .cal-journal, .cal-date-pick, .cal-week-date, .cal-restore):hover {background: var(--bg)}
+ .cal-arrow:hover {background: var(--soft)}
  .cal :is(.cal-weekday, .cal-day-cell):hover:not(.is-selected) {border-color: var(--accent)}
 }
 @container calendar (max-width: 615px) {

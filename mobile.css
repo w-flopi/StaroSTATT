@@ -15,19 +15,88 @@
 .slots button.busy:before{content:'• ';color:#ffb579}
 .slots button[aria-pressed=true]{color:var(--ink);background:var(--soft);border:1px solid var(--accent)}
 #overlap{color:#ffcc8c;font-size:14px}
-#modal:has(.slots) .pair{grid-template-columns:repeat(2,minmax(0,1fr))}
-#modal:has(.slots) select{max-width:100%;text-overflow:ellipsis}
+/* Keep the title and actions out of the lesson's scroll container. */
+#modal[open]:has(.lesson-fields){
+ --lesson-left:24px;
+ --lesson-right:24px;
+ position:fixed;
+ top:var(--lesson-top,0px);
+ bottom:var(--lesson-bottom,0px);
+ display:grid;
+ grid-template: auto minmax(0,1fr) / minmax(0,1fr);
+ max-height:min(90dvh,calc(var(--lesson-height,100dvh) - max(12px,env(safe-area-inset-top))));
+ padding:0;
+ overflow:hidden;
+ overscroll-behavior:contain
+}
+#modal:has(.lesson-fields)>.section-title{
+ margin:0;
+ padding:12px var(--lesson-right) 12px var(--lesson-left);
+ border-bottom:1px solid var(--line);
+ background:var(--surface)
+}
+#modal:has(.lesson-fields) .ib{width:44px;height:44px}
+#modal:has(.lesson-fields)>form{min-height:0;grid-template-rows:minmax(0,1fr) auto;gap:0}
+#modal .lesson-fields{
+ display:grid;
+ grid-template-columns:minmax(0,1fr);
+ grid-auto-rows:max-content;
+ gap:15px;
+ min-height:0;
+ overflow:auto;
+ overscroll-behavior:contain;
+ scroll-padding-block:16px;
+ padding:16px var(--lesson-right) 16px var(--lesson-left);
+ overflow-wrap:anywhere
+}
+#modal:has(.lesson-fields) footer{
+ background:var(--surface);
+ padding:12px var(--lesson-right) calc(12px + env(safe-area-inset-bottom)) var(--lesson-left);
+ margin:0;
+ border-top:1px solid var(--line)
+}
+#modal .pair{min-width:0;align-items:end;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,172px),1fr))}
+#modal .pair input{padding:0 10px;height:46px}
+/* Keep long native option labels inside the select, including on WebKit. */
+:is(#modal,.jr-page,.rp,.gr-form) select{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#series-range:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+#series-range summary{padding:10px 0;min-height:44px;color:var(--accent);cursor:pointer}
+/* Native date/time controls in WebKit can outgrow their grid track. */
+:is(#modal,.rp) input:is([type=date],[type=time]){
+ display:block;box-sizing:border-box;min-inline-size:0;inline-size:100%;max-inline-size:100%;margin:0;
+ padding-inline:10px;font-variant-numeric:tabular-nums
+}
+:is(#modal,.rp) input::-webkit-date-and-time-value{min-width:0;margin:0;text-align:left}
+:is(#modal,.rp) input::-webkit-datetime-edit{min-width:0;padding:0}
+@supports (-webkit-touch-callout:none){
+ :is(#modal,.rp) input:is([type=date],[type=time]){-webkit-appearance:none;appearance:none}
+}
+#modal.compact-lesson:has(.lesson-fields)>.section-title{padding-block:4px}
+#modal.compact-lesson:has(.lesson-fields) footer{padding-block:5px}
+#toast.visible:not(:has(button,a)){pointer-events:none}
+@media screen{
+ body:has(>iframe#nl-badge-frame) main{padding-bottom:max(44px,calc(var(--badge-height,92px) + 12px))}
+}
+@media screen and (max-width:600px){
+ body{--dock-bottom:max(10px,env(safe-area-inset-bottom),calc(var(--badge-height,0px) + 6px))}
+ #dock{bottom:var(--dock-bottom)}
+ body main,body:has(>iframe#nl-badge-frame) main{padding-bottom:calc(98px + var(--dock-bottom))}
+ #toast{bottom:calc(82px + var(--dock-bottom))}
+}
 @media(max-width:700px){
- .gr-dialog:has(.gr-map),#modal:has(.slots){width:100%;max-width:100%;margin:auto 0 0;border-radius:24px 24px 0 0;max-height:94dvh;overscroll-behavior:contain}
- #modal:has(.slots){padding:18px 16px 0}
- #modal:has(.slots) input,#modal:has(.slots) select,.gr-form :is(textarea,input,select),.jr-page :is(select,input,textarea){font-size:16px;min-height:44px;min-width:0}
- #modal .pair input{padding:10px 8px;max-width:100%;box-sizing:border-box}
+ .gr-dialog:has(.gr-map),#modal[open]:has(.lesson-fields){width:100%;max-width:100%;margin:auto 0 0;border-radius:24px 24px 0 0;max-height:94dvh;overscroll-behavior:contain}
+ #modal[open]:has(.lesson-fields){
+  --lesson-left:max(16px,env(safe-area-inset-left));
+  --lesson-right:max(16px,env(safe-area-inset-right));
+  max-height:min(94dvh,calc(var(--lesson-height,100dvh) - max(8px,env(safe-area-inset-top))))
+ }
+ #modal .lesson-fields :is(input:not([type=checkbox]),select),.gr-form :is(textarea,input,select),.jr-page :is(select,input,textarea){font-size:16px;min-height:44px;min-width:0}
  .gr-form:has(.gr-map){padding:16px 16px 0}
  .gr-columns{align-items:end}
- #modal:has(.slots) footer,.gr-form:has(.gr-map) .gr-bottom{position:sticky;bottom:0;z-index:3;display:flex;gap:8px;background:var(--surface);padding:12px 16px calc(12px + env(safe-area-inset-bottom));margin:0 -16px;border-top:1px solid var(--line)}
+ .gr-form:has(.gr-map) .gr-bottom{position:sticky;bottom:0;z-index:3;display:flex;gap:8px;background:var(--surface);padding:12px 16px calc(12px + env(safe-area-inset-bottom));margin:0 -16px;border-top:1px solid var(--line)}
  #modal:has(.slots) footer .btn,.gr-bottom .btn{min-height:46px;padding-inline:12px}
  #modal:has(.slots) footer .primary,.gr-bottom .primary{flex:1}
- #modal:has(.slots),.gr-dialog{scroll-padding-bottom:90px}
+ .gr-dialog{scroll-padding-bottom:90px}
  .jr-progress{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;background:#26282bf7;border-bottom:1px solid var(--line);border-radius:18px 18px 0 0;padding:4px var(--jr-pad);gap:8px}
  .jr-progress button{min-height:44px;color:var(--accent);font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px}
  .jr-summary .jr-undo,.jr-page .jr-jump,.jr-roll-keys{display:none}
@@ -69,7 +138,6 @@
 .slots{position:relative}
 @media(max-width:700px){
  .jr-roll .jr-stepper{position:relative}
- #modal:has(.slots) footer{flex-wrap:wrap}
  .jr-progress button:disabled{opacity:.72}
  .jr-row:last-child{padding-bottom:20px}
 }
@@ -84,7 +152,7 @@
 @keyframes glass-arrive{from{background-color:#8997aa20;box-shadow:none}to{}}
 
 /* The touch target stays intact. The reflection follows the visible icon. */
-body button:is(.ib,.bell,.gr-tool,[data-choice],.tick,.jr-icon,[data-step],[data-roll],.cal-arrow,.cal-new[aria-label]):not(.navitem,.btn,.jr-option){
+body button:is(.ib,.bell,.gr-tool,[data-choice],.tick,.jr-icon,[data-step],[data-roll],.cal-new[aria-label]):not(.navitem,.btn,.jr-option){
  border-radius:50%!important
 }
 @media(max-width:760px){#top button.search{border-radius:50%!important}}
@@ -99,7 +167,7 @@ html body button.profile::after,button.profile>.control-glow{display:none!import
  @media(hover:hover){
   html:not(.still) button:enabled:hover>svg{filter:drop-shadow(0 0 3px #83bfff96)}
   html:not(.still) button.profile:hover .monogram,
-  html:not(.still) button:is(.ib,.bell,.gr-tool,.tick,[data-choice],.jr-icon,[data-step],[data-roll],.cal-arrow):enabled:hover{animation:icon-rim .55s ease-out}
+ html:not(.still) button:is(.ib,.bell,.gr-tool,.tick,[data-choice],.jr-icon,[data-step],[data-roll]):enabled:hover{animation:icon-rim .55s ease-out}
  }
 }
 @keyframes icon-rim{
