@@ -26,3 +26,7 @@
 В Firebase включите Email/Password. Для users/{uid} ограничьте чтение и запись владельцем (request.auth != null && request.auth.uid == uid). Исключите пересекающиеся правила общего доступа. Правила Firebase управляются отдельно от GitHub Pages.
 
 Эффект стекла адаптирован из https://github.com/waldbach/liquid-glass-css (MIT, assets/LIQUID-GLASS-LICENSE.txt).
+
+## Нижняя навигация
+
+В архиве есть готовый assets/dock.js. Для пересборки в папке ui выполните `pnpm install --frozen-lockfile`, затем `pnpm run build`. React 19 и React DOM распространяются по лицензии MIT (ui/REACT-LICENSE). GlassLens и движок взяты из https://github.com/bilalgursen/liquid-glass (ui/lens/LICENSE). Линза адаптирована для кнопок навигации. Отражение остальной страницы отключено. Без WebGL2 используется CSS-переход.
