@@ -82,3 +82,27 @@
  html:not(.still) :is(a[href],summary,label:has(input[type=checkbox]),[role=button]):active{filter:brightness(1.15);scale:.98}
 }
 @keyframes glass-arrive{from{background-color:#8997aa20;box-shadow:none}to{}}
+
+/* The touch target stays intact. The reflection follows the visible icon. */
+body button:is(.ib,.bell,.gr-tool,[data-choice],.tick,.jr-icon,[data-step],[data-roll],.cal-arrow,.cal-new[aria-label]):not(.navitem,.btn,.jr-option){
+ border-radius:50%!important
+}
+@media(max-width:760px){#top button.search{border-radius:50%!important}}
+body button>.control-glow{border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 1px #ffffff90,inset 0 1px 5px #badcff66}
+html body button.profile::after,button.profile>.control-glow{display:none!important}
+@media(prefers-reduced-motion:no-preference){
+ html:not(.still) button:enabled:is(:active,:focus-visible,:has(>.control-glow))>svg,
+ html:not(.still) .navitem.active>svg{filter:drop-shadow(0 0 3px #84bfffab)}
+ html:not(.still) button>svg{transition:filter .21s ease}
+ html:not(.still) button.profile:is(:active,:focus-visible,:has(>.control-glow)) .monogram,
+ html:not(.still) #choices button:has(>.control-glow) .monogram{animation:icon-rim .42s ease-out}
+ @media(hover:hover){
+  html:not(.still) button:enabled:hover>svg{filter:drop-shadow(0 0 3px #83bfff96)}
+  html:not(.still) button.profile:hover .monogram,
+  html:not(.still) button:is(.ib,.bell,.gr-tool,.tick,[data-choice],.jr-icon,[data-step],[data-roll],.cal-arrow):enabled:hover{animation:icon-rim .55s ease-out}
+ }
+}
+@keyframes icon-rim{
+ 0%,100%{outline:1px solid transparent;outline-offset:-1px}
+ 35%{outline:1px solid #c1e0ff;outline-offset:-1px;box-shadow:inset 0 0 8px #acd4ff70,0 0 6px #84bbff55}
+}
